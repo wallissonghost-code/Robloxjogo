@@ -116,33 +116,77 @@ if #parts==99 then
     end
 end
 
--- Solid invisible interior volume prevents entry from the sides, front,
--- back and above; unlike four thin walls, it has no corner gaps.
--- Outside the editable model, so the 35-piece catalog is unaffected.
-local vendorBounds, vendorSize = preview:GetBoundingBox()
-local enclosure = Instance.new("Folder")
-enclosure.Name = "LobbyVendorCollision"
-enclosure.Parent = workspace
-local interior = Instance.new("Part")
-interior.Name = "VendorInteriorNoEntry"
-interior.Anchored = true
-interior.Transparency = 1
-interior.CanCollide = true
-interior.CanTouch = false
-interior.CanQuery = false
-interior.CastShadow = false
--- Leave the outside/front customer walkway open. The volume occupies
--- the vendor's interior, with sufficient height to block jumping in.
-local width = math.clamp(vendorSize.X * 0.78, 7, 11)
-local depth = math.clamp(vendorSize.Z * 0.62, 6, 9)
-local floorY = vendorBounds.Position.Y - vendorSize.Y / 2
-interior.Size = Vector3.new(width, 12, depth)
-interior.CFrame = CFrame.new(
-    vendorBounds.Position.X,
-    floorY + 6,
-    vendorBounds.Position.Z + 0.6
-)
-interior.Parent = enclosure
+-- Block the STALL PERIMETER, not the NPC. The invisible panels sit at
+-- the outer edges of the wooden stall and stop players entering from
+-- any side or jumping over the counter.
+local stallBounds, stallSize = preview:GetBoundingBox()
+local boundary = Instance.new("Folder")
+boundary.Name = "LobbyStallPerimeter"
+boundary.Parent = workspace
+local floorY = stallBounds.Position.Y - stallSize.Y / 2
+local cx, cz = stallBounds.Position.X, stallBounds.Position.Z
+local halfX = stallSize.X * 0.5 - 0.15
+local halfZ = stallSize.Z * 0.5 - 0.15
+local thickness = 0.45
+local function perimeterPanel(name, x, z, width, depth)
+    local panel = Instance.new("Part")
+    panel.Name = name
+    panel.Anchored = true
+    panel.Transparency = 1
+    panel.CanCollide = true
+    panel.CanTouch = false
+    panel.CanQuery = false
+    panel.CastShadow = false
+    panel.Size = Vector3.new(width, 14, depth)
+    panel.Position = Vector3.new(x, floorY + 7, z)
+    panel.Parent = boundary
+end
+perimeterPanel("FrontEntranceBlock", cx, cz-halfZ, stallSize.X, thickness)
+perimeterPanel("RearEntranceBlock", cx, cz+halfZ, stallSize.X, thickness)
+perimeterPanel("LeftEntranceBlock", cx-halfX, cz, thickness, stallSize.Z)
+perimeterPanel("RightEntranceBlock", cx+halfX, cz, thickness, stallSize.Z)
+
+-- Server-created vendor is present as soon as the stall loads.
+-- The client may change its appearance to a random friend's avatar later.
+local Players = game:GetService("Players")
+local npc = Instance.new("Model")
+npc.Name = "LobbyStallVendor"
+local humanoid = Instance.new("Humanoid")
+humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+humanoid.Parent = npc
+local root = Instance.new("Part")
+root.Name = "HumanoidRootPart"
+root.Size = Vector3.new(2, 2, 1)
+root.Transparency = 1
+root.Anchored = true
+root.CanCollide = false
+root.Parent = npc
+npc.PrimaryPart = root
+local created, rig = pcall(function()
+    return Players:CreateHumanoidModelFromDescription(
+        Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15
+    )
+end)
+if created and rig then
+    npc:Destroy()
+    npc = rig
+    npc.Name = "LobbyStallVendor"
+    humanoid = npc:FindFirstChildOfClass("Humanoid")
+    root = npc:FindFirstChild("HumanoidRootPart")
+end
+if root then root.Anchored = true end
+for _,part in ipairs(npc:GetDescendants()) do
+    if part:IsA("BasePart") then
+        part.CanCollide = false
+        part.CanTouch = false
+    end
+end
+npc.Parent = workspace
+local vendorPos = Vector3.new(cx, floorY + 3, cz)
+npc:PivotTo(CFrame.lookAt(vendorPos, vendorPos + Vector3.new(0,0,-1)))
+local cf, dimensions = npc:GetBoundingBox()
+local feet = cf.Position.Y - dimensions.Y/2
+npc:PivotTo(npc:GetPivot() + Vector3.new(0, floorY - feet + 0.05, 0))
 
 -- The stall remains unchanged. A separate editor handles copying its existing wooden pieces.
 print("[LobbyAssetPreview] Asset " .. ASSET_ID .. " placed near spawn.")
