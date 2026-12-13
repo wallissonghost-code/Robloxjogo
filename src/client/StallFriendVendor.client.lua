@@ -94,10 +94,10 @@ if head then
     local label = Instance.new("BillboardGui")
     label.Name = "VendorLabel"
     label.Adornee = head
-    label.Size = UDim2.fromOffset(115, 25)
-    label.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
+    label.Size = UDim2.fromOffset(74, 16)
+    label.StudsOffsetWorldSpace = Vector3.new(0, 0.65, 0)
     label.AlwaysOnTop = false
-    label.MaxDistance = 35
+    label.MaxDistance = 16
     label.Parent = npc
     local text = Instance.new("TextLabel")
     text.Size = UDim2.fromScale(1,1)
@@ -106,6 +106,7 @@ if head then
     text.TextColor3 = Color3.fromRGB(255,235,180)
     text.TextStrokeTransparency = 0.4
     text.Font = Enum.Font.GothamBold
-    text.TextScaled = true
+    text.TextScaled = false
+    text.TextSize = 11
     text.Parent = label
 end
