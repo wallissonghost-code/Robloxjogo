@@ -75,16 +75,20 @@ local statScale=make("UIScale",stats,{Scale=1})
 local hotScale=make("UIScale",hot,{Scale=1})
 local titleScale=make("UIScale",title,{Scale=1})
 local function resize()
- local w=gui.AbsoluteSize.X
- local h=gui.AbsoluteSize.Y
- local s=math.clamp(math.min(w/1100,h/650),0.48,1)
+ local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+ if w<=0 or h<=0 then return end
+ local margin=8
+ -- Keep the status block and centered hotbar disjoint even on narrow screens.
+ local s=math.min(1, h/650, (w/2-margin*2)/485)
+ s=math.max(0.15,s)
  statScale.Scale=s
  hotScale.Scale=s
- titleScale.Scale=s
- local mobile=UIS.TouchEnabled
- stats.Position=UDim2.new(0,12,1,mobile and -110*s or -16)
- hot.Position=UDim2.new(0.5,0,1,-12)
- if w<600 then stats.Position=UDim2.new(0,8,1,-110*s) end
+ titleScale.Scale=math.min(1,math.max(0.4,math.min(w/650,h/650)))
+ -- Stats content extends to y=102; frame height matches its actual content.
+ stats.Size=UDim2.fromOffset(320,102)
+ stats.Position=UDim2.new(0,margin,1,-margin)
+ hot.Size=UDim2.fromOffset(330,62)
+ hot.Position=UDim2.new(0.5,0,1,-margin)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 resize()
