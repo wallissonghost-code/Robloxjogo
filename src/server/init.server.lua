@@ -274,6 +274,8 @@ Players.PlayerAdded:Connect(watch)
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 Players.PlayerRemoving:Connect(function(p) release(p,p.Character) end)
 local meditating={}
+local ownedAltars={}
+local activeAltar={}
 local meditationRemote=Instance.new("RemoteEvent"); meditationRemote.Name="AuraMeditation"; meditationRemote.Parent=ReplicatedStorage
 meditationRemote.OnServerEvent:Connect(function(p,action)
  local state=meditating[p]; if action=="exit" and state and state.stop then state.stop(p) end
@@ -298,6 +300,7 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
  local function stop(p)
   local state=meditating[p]; if not state or state.platform~=platform then return end
   meditating[p]=nil; occupant=nil; prompt.Enabled=true; p:SetAttribute("Meditating",false)
+  activeAltar[p]=nil
   if state.root.Parent then state.root.Anchored=state.anchored end
   if state.hum.Parent then state.hum.AutoRotate=state.rotate; state.hum.Sit=false end
   if state.aura then state.aura:Destroy() end
@@ -312,6 +315,13 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
   occupant=p
   local state={platform=platform,root=root,hum=hum,anchored=root.Anchored,rotate=hum.AutoRotate}
   meditating[p]=state; state.stop=stop; prompt.Enabled=false; p:SetAttribute("Meditating",true)
+  if owner then
+   local id=model:GetAttribute("AltarId")
+   local data=ownedAltars[p] and ownedAltars[p][id]
+   activeAltar[p]=id
+   altarSlots[p]=data and data.equipped or {}
+   updateAltarBonus(p)
+  end
   root.Anchored=true; hum.AutoRotate=false; hum.Sit=true
   local base=CFrame.new(center.X,top+hum.HipHeight+root.Size.Y/2+1.5,center.Z)
   root.CFrame=base
@@ -469,7 +479,6 @@ end
 -- Player-owned, independent physical altars. Gallery exhibits remain inspection-only.
 local altarRemote=Instance.new("RemoteEvent")
 altarRemote.Name="AuraAltarModify"; altarRemote.Parent=ReplicatedStorage
-local ownedAltars={}
 local plotCounter=0
 local rarityNames=AltarBalance.RarityOrder
 local componentGroups={
@@ -505,6 +514,7 @@ local function buildPersonalAltar(p,altarId,position)
  if not template then return nil end
  local model=template:Clone()
  model.Name="Altar "..altarId.." - "..p.UserId
+ model:SetAttribute("AltarId",altarId)
  for _,obj in ipairs(model:GetDescendants()) do
   if obj:IsA("ProximityPrompt") or obj.Name=="InspectorTrigger" or obj.Name=="MeditationSurface" then obj:Destroy() end
  end
@@ -548,21 +558,9 @@ local function buildPersonalAltar(p,altarId,position)
  return data
 end
 local function updateEquippedBonus(p)
- local slots={}
- local byAltar=ownedAltars[p]
- if byAltar then
-  for _,data in pairs(byAltar) do
-   for i=1,5 do
-    if data.equipped[i] then
-     -- Highest bonus across independent altars; no stacking between structures.
-     local old=slots[i]
-     local new=data.equipped[i]
-     if not old or (table.find(rarityNames,new) or 0)>(table.find(rarityNames,old) or 0) then slots[i]=new end
-    end
-   end
-  end
- end
- altarSlots[p]=slots
+ local id=activeAltar[p]
+ local data=id and ownedAltars[p] and ownedAltars[p][id]
+ altarSlots[p]=data and data.equipped or {}
  updateAltarBonus(p)
 end
 altarRemote.OnServerEvent:Connect(function(p,action,altarId,slot)
@@ -636,6 +634,7 @@ Players.PlayerRemoving:Connect(function(p)
   end
  end
  ownedAltars[p]=nil
+ activeAltar[p]=nil
 end)
 while true do
  local time=now()
