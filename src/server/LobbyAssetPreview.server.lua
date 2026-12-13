@@ -35,6 +35,34 @@ if #preview:GetChildren() == 0 then
     return
 end
 
+-- Finalized layout exported by the creator: preserve original IDs 51-75 and 92-99.
+-- Prune the imported asset itself BEFORE exposing it to the editor. All other
+-- BaseParts are actually destroyed, not hidden or left in the catalog.
+local KEEP_ORIGINAL_IDS = {}
+for i=51,75 do KEEP_ORIGINAL_IDS[i]=true end
+for i=92,99 do KEEP_ORIGINAL_IDS[i]=true end
+local parts={}
+for _,obj in ipairs(preview:GetDescendants()) do
+    if obj:IsA("BasePart") then table.insert(parts,obj) end
+end
+table.sort(parts,function(a,b)
+    local pa,pb=a:GetFullName(),b:GetFullName()
+    if pa~=pb then return pa<pb end
+    local ca,cb=a.Position,b.Position
+    if ca.X~=cb.X then return ca.X<cb.X end
+    if ca.Y~=cb.Y then return ca.Y<cb.Y end
+    if ca.Z~=cb.Z then return ca.Z<cb.Z end
+    return tostring(a.Size)<tostring(b.Size)
+end)
+if #parts~=99 then
+    warn("[LobbyAssetPreview] Expected 99 original parts, got "..#parts.."; refusing to prune to avoid damaging a changed asset.")
+else
+    for i,obj in ipairs(parts) do
+        if not KEEP_ORIGINAL_IDS[i] then obj:Destroy() end
+    end
+    print("[LobbyAssetPreview] Finalized stall: kept 33 parts, deleted 66 original parts.")
+end
+
 preview.Parent = workspace
 
 local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation")
