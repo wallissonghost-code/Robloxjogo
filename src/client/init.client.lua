@@ -55,9 +55,14 @@ local hot=make("Frame",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.
 make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center})
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
 local slots={}
-local selected=nil
+local hotbarTools={}
 local function selectSlot(i)
- if remote and i==1 and player:GetAttribute("SakuraOwned") then remote:FireServer("toggle",i) end
+ local tool=hotbarTools[i]
+ if not tool then return end
+ local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+ if not hum then return end
+ if tool.Parent==player.Character then hum:UnequipTools()
+ elseif tool.Parent==player:FindFirstChildOfClass("Backpack") then hum:EquipTool(tool) end
 end
 for i=1,5 do
  local button=make("TextButton",hot,{LayoutOrder=i,Size=UDim2.fromOffset(62,62),BackgroundColor3=Color3.fromRGB(4,27,62),BackgroundTransparency=0.18,BorderSizePixel=0,Text="",AutoButtonColor=false})
@@ -65,31 +70,75 @@ for i=1,5 do
  local number=label(button,tostring(i),14,UDim2.fromOffset(5,2),UDim2.fromOffset(20,18))
  number.TextXAlignment=Enum.TextXAlignment.Left
  local stroke=make("UIStroke",button,{Color=Color3.fromRGB(130,215,255),Thickness=2,Enabled=false})
- local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(4,10),Size=UDim2.fromOffset(54,50),Image="rbxthumb://type=Asset&id=9742857002&w=150&h=150",Visible=false})
- slots[i]={stroke=stroke,image=image}
+ local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(4,10),Size=UDim2.fromOffset(54,50),Visible=false})
+ local name=label(button,"",10,UDim2.fromOffset(2,33),UDim2.fromOffset(58,24))
+ name.TextWrapped=true; name.Visible=false
+ slots[i]={stroke=stroke,image=image,name=name}
  button.Activated:Connect(function() selectSlot(i) end)
 end
 local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-80),Size=UDim2.fromOffset(90,30),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=14,Text="Soltar",Visible=false})
 round(drop,6)
 local dropScale=make("UIScale",drop,{Scale=1})
+local selectedTool
 local function refreshInventory()
- local owned=player:GetAttribute("SakuraOwned")==true
- local equipped=owned and player:GetAttribute("SakuraEquipped")==true
- slots[1].image.Image=player:GetAttribute("ItemTexture") or "rbxthumb://type=Asset&id=9742857002&w=150&h=150"
- slots[1].image.Visible=owned
- slots[1].stroke.Enabled=owned
- slots[1].stroke.Color=equipped and Color3.fromRGB(130,215,255) or Color3.fromRGB(235,170,65)
- drop.Visible=equipped
+ local bag=player:FindFirstChildOfClass("Backpack")
+ local char=player.Character
+ local found={}
+ if bag then for _,obj in ipairs(bag:GetChildren()) do if obj:IsA("Tool") then table.insert(found,obj) end end end
+ if char then for _,obj in ipairs(char:GetChildren()) do if obj:IsA("Tool") then table.insert(found,obj) end end end
+ table.sort(found,function(a,b)
+  local function rank(tool)
+   if tool:GetAttribute("AltarComponent") then return 100+(tool:GetAttribute("AltarId") or 0)*10+(tool:GetAttribute("ComponentSlot") or 0) end
+   return 0
+  end
+  if rank(a)==rank(b) then return a.Name<b.Name end
+  return rank(a)<rank(b)
+ end)
+ selectedTool=nil
+ for i=1,5 do
+  local tool=found[i]
+  hotbarTools[i]=tool
+  local ui=slots[i]
+  ui.stroke.Enabled=tool~=nil
+  ui.stroke.Color=tool and tool.Parent==char and Color3.fromRGB(130,215,255) or Color3.fromRGB(235,170,65)
+  ui.image.Visible=tool~=nil and tool.TextureId~=""
+  ui.name.Visible=tool~=nil and tool.TextureId==""
+  if tool then
+   ui.image.Image=tool.TextureId
+   ui.name.Text=tool:GetAttribute("AltarComponent") and ("Altar "..tool:GetAttribute("AltarId").."\nPeça "..tool:GetAttribute("ComponentSlot")) or tool.Name
+   if tool.Parent==char then selectedTool=tool end
+  end
+ end
+ drop.Visible=selectedTool~=nil and not player:GetAttribute("Meditating")
 end
-drop.Activated:Connect(function() if remote then remote:FireServer("drop",1) end end)
-player:GetAttributeChangedSignal("ItemTexture"):Connect(refreshInventory)
-player:GetAttributeChangedSignal("SakuraOwned"):Connect(refreshInventory)
-player:GetAttributeChangedSignal("SakuraEquipped"):Connect(refreshInventory)
-refreshInventory()
+local function dropSelected()
+ if not selectedTool then return end
+ if selectedTool:GetAttribute("AltarComponent") then
+  local componentRemote=game:GetService("ReplicatedStorage"):FindFirstChild("AuraComponentDrop")
+  if componentRemote then componentRemote:FireServer(selectedTool:GetAttribute("AltarId"),selectedTool:GetAttribute("ComponentSlot")) end
+ elseif remote then remote:FireServer("drop",1) end
+end
+drop.Activated:Connect(dropSelected)
+local inventoryConnections={}
+local function bindInventory()
+ for _,conn in ipairs(inventoryConnections) do conn:Disconnect() end
+ table.clear(inventoryConnections)
+ local bag=player:WaitForChild("Backpack")
+ local char=player.Character
+ for _,container in ipairs({bag,char}) do
+  if container then
+   table.insert(inventoryConnections,container.ChildAdded:Connect(function() task.defer(refreshInventory) end))
+   table.insert(inventoryConnections,container.ChildRemoved:Connect(function() task.defer(refreshInventory) end))
+  end
+ end
+ refreshInventory()
+end
+player.CharacterAdded:Connect(function() task.defer(bindInventory) end)
+task.defer(bindInventory)
 local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five}
 UIS.InputBegan:Connect(function(input,processed)
  if processed then return end
- if input.KeyCode==Enum.KeyCode.G and drop.Visible and remote then remote:FireServer("drop",1); return end
+ if input.KeyCode==Enum.KeyCode.G and drop.Visible then dropSelected(); return end
  for i,key in ipairs(keys) do if input.KeyCode==key then selectSlot(i) break end end
 end)
 local statScale=make("UIScale",stats,{Scale=1})
@@ -238,7 +287,7 @@ local function refreshMeditationUi()
  local meditating=player:GetAttribute("Meditating")==true
  if meditating then closeAltar() end
  hot.Visible=not meditating
- drop.Visible=not meditating and player:GetAttribute("SakuraEquipped")==true
+ drop.Visible=not meditating and selectedTool~=nil
  altarPanel.Visible=altarPanel.Visible and not meditating
 end
 player:GetAttributeChangedSignal("Meditating"):Connect(refreshMeditationUi)
@@ -254,6 +303,44 @@ task.spawn(function()
    if not root or not own or (root.Position-own:GetPivot().Position).Magnitude>18 then closeAltar() end
   end
   task.wait(.3)
+ end
+end)
+-- Two independent proximity actions, not overlapping Roblox prompts.
+local altarAction=game:GetService("ReplicatedStorage"):WaitForChild("AuraAltarAction",15)
+local altarChoices=make("Frame",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-112),Size=UDim2.fromOffset(256,43),BackgroundTransparency=1,Visible=false,ZIndex=15})
+local choiceScale=make("UIScale",altarChoices,{Scale=1})
+local choiceLayout=make("UIListLayout",altarChoices,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,8),HorizontalAlignment=Enum.HorizontalAlignment.Center})
+local function choice(text)
+ local b=make("TextButton",altarChoices,{Size=UDim2.fromOffset(122,42),Text=text,Font=Enum.Font.GothamBold,TextSize=15,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(13,37,68),BorderSizePixel=0,ZIndex=16})
+ round(b,7)
+ return b
+end
+local meditateChoice=choice("Meditar")
+local modifyChoice=choice("Modificar")
+local nearbyAltar
+meditateChoice.Activated:Connect(function()
+ if nearbyAltar and altarAction then altarAction:FireServer("meditate",nearbyAltar) end
+end)
+modifyChoice.Activated:Connect(function()
+ if nearbyAltar and altarAction then altarAction:FireServer("modify",nearbyAltar) end
+end)
+task.spawn(function()
+ while gui.Parent do
+  nearbyAltar=nil
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if root and not player:GetAttribute("Meditating") and not altarPanel.Visible then
+   local best=14
+   for altarId=1,2 do
+    local model=workspace:FindFirstChild("Altar "..altarId.." - "..player.UserId)
+    if model then
+     local distance=(root.Position-model:GetPivot().Position).Magnitude
+     if distance<best then best=distance; nearbyAltar=altarId end
+    end
+   end
+  end
+  altarChoices.Visible=nearbyAltar~=nil
+  choiceScale.Scale=math.min(1,math.max(.6,gui.AbsoluteSize.X/850))
+  task.wait(.15)
  end
 end)
 local meditationRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraMeditation",15)
