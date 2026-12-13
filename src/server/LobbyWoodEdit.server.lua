@@ -6,7 +6,7 @@ local HttpService=game:GetService("HttpService")
 local remote=RS:FindFirstChild("LobbyWoodEdit") or Instance.new("RemoteFunction")
 remote.Name="LobbyWoodEdit";remote.Parent=RS
 local ASSET="LobbyAssetPreview_100153971169388"
-local STORE=DSS:GetDataStore("LobbyStallSelectionPartsV2")
+local STORE=DSS:GetDataStore("LobbyStallSelectionPartsV3")
 local sessions={}
 local function permitted(p)
  return p.Name=="Ghostzinhuuu21" or (game.CreatorType==Enum.CreatorType.User and p.UserId==game.CreatorId)
@@ -49,6 +49,8 @@ end
 local function session(p)
  if sessions[p.UserId] then return sessions[p.UserId] end
  local state={hidden={},loaded=false}
+ -- Initial cleanup requested: hide components 1 through 50, inclusive.
+ for i=1,50 do state.hidden[i]=true end
  sessions[p.UserId]=state
  local ok,data=pcall(function() return STORE:GetAsync("u"..p.UserId) end)
  if ok and type(data)=="table" and type(data.hidden)=="table" then
@@ -91,7 +93,7 @@ local function exportData(p)
    pos={cf.Position.X,cf.Position.Y,cf.Position.Z},
    rot={math.deg(rx),math.deg(ry),math.deg(rz)}})
  end
- return {version=2,asset=100153971169388,items=entries}
+ return {version=3,asset=100153971169388,items=entries}
 end
 local function save(p)
  local state=session(p)
