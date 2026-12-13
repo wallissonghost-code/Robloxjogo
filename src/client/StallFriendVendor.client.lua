@@ -10,7 +10,7 @@ if not humanoid then return end
 humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 humanoid.AutoRotate = false
 
-local vendorName = "Vendedor"
+local vendorName = "NPC"
 local nameText
 local head = npc:FindFirstChild("Head")
 if head then
@@ -58,7 +58,7 @@ if head then
     levelText.Font = Enum.Font.GothamBold
     levelText.TextSize = 12
     levelText.Parent = level
-    nameText = line("NPCName","NPC • "..vendorName,23,22,14,Color3.new(1,1,1))
+    nameText = line("NPCName",vendorName,23,22,14,Color3.new(1,1,1))
     line("Role","VENDEDOR",46,17,11,Color3.fromRGB(218,225,237))
 end
 
@@ -106,10 +106,6 @@ task.spawn(function()
     until false
     if #friends==0 then return end
     local id = friends[rng:NextInteger(1,#friends)]
-    local friendNameOk, friendName = pcall(function() return Players:GetNameFromUserIdAsync(id) end)
-    if friendNameOk and friendName and nameText then
-        nameText.Text = "NPC • " .. friendName
-    end
     local got,description = pcall(function()
         return Players:GetHumanoidDescriptionFromUserId(id)
     end)
