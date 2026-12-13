@@ -1,0 +1,93 @@
+-- Client-local stall vendor: each visitor sees a randomly chosen friend's avatar.
+-- This is visual only; it does not modify the saved 35-part stall.
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local stall = workspace:WaitForChild("LobbyAssetPreview_100153971169388", 60)
+if not stall then return end
+
+local rng = Random.new()
+local function randomFriendId()
+    local ok, pages = pcall(function()
+        return Players:GetFriendsAsync(player.UserId)
+    end)
+    if not ok or not pages then return nil end
+    -- Reservoir sampling across up to 200 friends avoids fetching huge lists.
+    local chosen, seen = nil, 0
+    repeat
+        for _,friend in ipairs(pages:GetCurrentPage()) do
+            if friend.Id and friend.Id > 0 then
+                seen += 1
+                if rng:NextInteger(1, seen) == 1 then chosen = friend.Id end
+            end
+        end
+        if pages.IsFinished or seen >= 200 then break end
+        local nextOk = pcall(function() pages:AdvanceToNextPageAsync() end)
+        if not nextOk then break end
+    until false
+    return chosen
+end
+
+local function loadAvatar(userId)
+    local ok, description = pcall(function()
+        return Players:GetHumanoidDescriptionFromUserId(userId)
+    end)
+    if not ok or not description then return nil end
+    local made, model = pcall(function()
+        return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+    end)
+    if made and model then return model end
+    return nil
+end
+
+-- Wait for server-side finalized geometry and any persisted edits.
+task.wait(2)
+local friendId = randomFriendId()
+local npc = friendId and loadAvatar(friendId) or nil
+if not npc then npc = loadAvatar(player.UserId) end
+if not npc then
+    npc = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+end
+npc.Name = "VendedorDaBarraca_Local"
+local humanoid = npc:FindFirstChildOfClass("Humanoid")
+if humanoid then
+    humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+    humanoid.AutoRotate = false
+end
+for _,part in ipairs(npc:GetDescendants()) do
+    if part:IsA("BasePart") then
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
+    end
+end
+
+local bounds, size = stall:GetBoundingBox()
+-- Center in the footprint, standing at the base of the wooden stall.
+local ground = bounds.Position.Y - size.Y * 0.5
+local npcHeight = npc:GetExtentsSize().Y
+local position = Vector3.new(bounds.Position.X, ground + npcHeight * 0.5 + 0.12, bounds.Position.Z)
+npc:PivotTo(CFrame.lookAt(position, position + Vector3.new(0,0,-1)))
+npc.Parent = workspace
+
+-- Small non-blocking label. Never expose a friend's username in the world.
+local head = npc:FindFirstChild("Head")
+if head then
+    local label = Instance.new("BillboardGui")
+    label.Name = "VendorLabel"
+    label.Adornee = head
+    label.Size = UDim2.fromOffset(115, 25)
+    label.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
+    label.AlwaysOnTop = false
+    label.MaxDistance = 35
+    label.Parent = npc
+    local text = Instance.new("TextLabel")
+    text.Size = UDim2.fromScale(1,1)
+    text.BackgroundTransparency = 1
+    text.Text = "VENDEDOR"
+    text.TextColor3 = Color3.fromRGB(255,235,180)
+    text.TextStrokeTransparency = 0.4
+    text.Font = Enum.Font.GothamBold
+    text.TextScaled = true
+    text.Parent = label
+end
