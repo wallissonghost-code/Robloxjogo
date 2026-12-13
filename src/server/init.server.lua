@@ -1,5 +1,23 @@
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
+local DataStoreService=game:GetService("DataStoreService")
+local progressStore=DataStoreService:GetDataStore("ExpandaSuaAura_PlayerData_v1")
+local persistenceReady={}
+local persistenceSaving={}
+local persistenceRevision={}
+local function validRarity(value)
+ return value=="Comum" or value=="Incomum" or value=="Raro" or value=="Épico" or value=="Lendário" or value=="Mítico" or value=="Secreto"
+end
+local function loadProgress(userId)
+ local key="Player_"..tostring(userId)
+ for attempt=1,3 do
+  local ok,result=pcall(function() return progressStore:GetAsync(key) end)
+  if ok then return true,typeof(result)=="table" and result or nil end
+  warn("[AuraSave] load failed",userId,attempt,result)
+  task.wait(attempt*2)
+ end
+ return false,nil
+end
 local rng = Random.new()
 local allowed={Model=true,Folder=true,Accessory=true,Part=true,MeshPart=true,UnionOperation=true,WedgePart=true,CornerWedgePart=true,SpecialMesh=true,BlockMesh=true,CylinderMesh=true,Decal=true,Texture=true,SurfaceAppearance=true,Attachment=true}
 local function loadVisual(id,name)
@@ -747,7 +765,112 @@ componentDrop.OnServerEvent:Connect(function(p,altarId,slot)
   tool.Parent=bag
  end)
 end)
+local function restoreProgress(p,saved)
+ if not saved then return end
+ local level=math.clamp(math.floor(tonumber(saved.level) or 1),1,10000)
+ local maxXP=Progression.RequiredAura(level)
+ local xp=math.clamp(tonumber(saved.xp) or 0,0,maxXP)
+ p:SetAttribute("Level",level)
+ p:SetAttribute("XP",xp)
+ p:SetAttribute("MaxXP",maxXP)
+ p:SetAttribute("Aura",math.max(0,tonumber(saved.aura) or 0))
+ updateLevelStats(p,level)
+ p:SetAttribute("Energy",p:GetAttribute("MaxEnergy") or 100)
+ local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if hum then hum.MaxHealth=Progression.HealthForLevel(level);hum.Health=hum.MaxHealth end
+ local bag=p:FindFirstChildOfClass("Backpack") or p:WaitForChild("Backpack",10)
+ for altarId=1,2 do
+  local data=ownedAltars[p] and ownedAltars[p][altarId]
+  local record=typeof(saved.altars)=="table" and (saved.altars[tostring(altarId)] or saved.altars[altarId])
+  if data and typeof(record)=="table" then
+   for slot=1,AltarBalance.SlotCount do
+    local info=typeof(record.slots)=="table" and (record.slots[tostring(slot)] or record.slots[slot])
+    if typeof(info)=="table" and validRarity(info.rarity) then
+     local tool=data.pickups and data.pickups[slot]
+     if tool and tool.Parent then
+      local part=tool:FindFirstChild("Handle")
+      local prompt=part and part:FindFirstChildOfClass("ProximityPrompt")
+      if prompt then prompt:Destroy() end
+      if part then
+       part.Anchored=false;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false
+      end
+      data.inventory[slot]=info.rarity
+      data.tools[slot]=tool
+      tool:SetAttribute("Rarity",info.rarity)
+      if info.equipped then
+       data.equipped[slot]=info.rarity
+       tool.Parent=installedTools
+      elseif bag then tool.Parent=bag end
+     end
+    end
+   end
+   refreshVisuals(data)
+  end
+ end
+ updateEquippedBonus(p)
+end
+local function snapshotProgress(p)
+ local snapshot={
+  version=1,
+  level=p:GetAttribute("Level") or 1,
+  xp=p:GetAttribute("XP") or 0,
+  aura=p:GetAttribute("Aura") or 0,
+  altars={},
+ }
+ local entries=ownedAltars[p]
+ for altarId=1,2 do
+  local data=entries and entries[altarId]
+  local record={slots={}}
+  if data then
+   for slot=1,AltarBalance.SlotCount do
+    local rarity=data.inventory[slot]
+    if validRarity(rarity) then
+     record.slots[tostring(slot)]={rarity=rarity,equipped=data.equipped[slot]~=nil}
+    end
+   end
+  end
+  snapshot.altars[tostring(altarId)]=record
+ end
+ return snapshot
+end
+local function saveProgress(p)
+ if not persistenceReady[p] then return false end
+ while persistenceSaving[p] do task.wait(.15) end
+ persistenceSaving[p]=true
+ local snapshot=snapshotProgress(p)
+ local key="Player_"..tostring(p.UserId)
+ local success=false
+ for attempt=1,3 do
+  local ok,err=pcall(function()
+   progressStore:UpdateAsync(key,function(_old) return snapshot end)
+  end)
+  if ok then success=true;break end
+  warn("[AuraSave] save failed",p.UserId,attempt,err)
+  task.wait(attempt*2)
+ end
+ persistenceSaving[p]=nil
+ return success
+end
+task.spawn(function()
+ while true do
+  task.wait(60)
+  for _,p in ipairs(Players:GetPlayers()) do
+   if persistenceReady[p] then task.spawn(saveProgress,p) end
+  end
+ end
+end)
+game:BindToClose(function()
+ local pending=0
+ for _,p in ipairs(Players:GetPlayers()) do
+  pending+=1
+  task.spawn(function() saveProgress(p);pending-=1 end)
+ end
+ local start=os.clock()
+ while pending>0 and os.clock()-start<25 do task.wait(.2) end
+end)
 local function createPlayerAltars(p)
+ local loaded,saved=loadProgress(p.UserId)
+ if not p.Parent then return end
  plotCounter+=1
  local origin=getPlotPosition(plotCounter)
  local entries={}
@@ -765,10 +888,18 @@ local function createPlayerAltars(p)
  end
  p:SetAttribute("AltarPlotX",origin.X)
  p:SetAttribute("AltarPlotZ",origin.Z)
+ if loaded then
+  restoreProgress(p,saved)
+  persistenceReady[p]=true
+ else
+  warn("[AuraSave] Saving disabled for this session to protect existing data",p.UserId)
+ end
 end
 Players.PlayerAdded:Connect(createPlayerAltars)
 for _,p in ipairs(Players:GetPlayers()) do createPlayerAltars(p) end
 Players.PlayerRemoving:Connect(function(p)
+ saveProgress(p)
+ persistenceReady[p]=nil
  local entries=ownedAltars[p]
  if entries then
   for _,data in pairs(entries) do
