@@ -278,7 +278,7 @@ local meditationRemote=Instance.new("RemoteEvent"); meditationRemote.Name="AuraM
 meditationRemote.OnServerEvent:Connect(function(p,action)
  local state=meditating[p]; if action=="exit" and state and state.stop then state.stop(p) end
 end)
-local function altarInteraction(model,center,top,width,depth)
+local function altarInteraction(model,center,top,width,depth,owner,modifyCallback)
  local platform=Instance.new("Part")
  platform.Name="MeditationSurface"; platform.Anchored=true; platform.Transparency=1
  platform.Size=Vector3.new(width,.25,depth); platform.Position=Vector3.new(center.X,top-.125,center.Z)
@@ -286,6 +286,15 @@ local function altarInteraction(model,center,top,width,depth)
  local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar"; prompt.ObjectText=model.Name
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
  local occupant
+ if owner then
+  local modifyPrompt=Instance.new("ProximityPrompt")
+  modifyPrompt.Name="ModifyAltarPrompt"; modifyPrompt.ActionText="Modificar"; modifyPrompt.ObjectText=model.Name
+  modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false; modifyPrompt.Parent=platform
+  modifyPrompt.Triggered:Connect(function(p)
+   if p~=owner or meditating[p] or (p.Character and p.Character:FindFirstChild("HumanoidRootPart") and (p.Character.HumanoidRootPart.Position-platform.Position).Magnitude>14) then return end
+   if modifyCallback then modifyCallback(p,model,platform) end
+  end)
+ end
  local function stop(p)
   local state=meditating[p]; if not state or state.platform~=platform then return end
   meditating[p]=nil; occupant=nil; prompt.Enabled=true; p:SetAttribute("Meditating",false)
@@ -296,7 +305,7 @@ local function altarInteraction(model,center,top,width,depth)
  end
  prompt.Triggered:Connect(function(p)
   if occupant==p then stop(p); return end
-  if occupant or meditating[p] or held[p] then return end
+  if (owner and p~=owner) or occupant or meditating[p] or held[p] then return end
   local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
   local hum=char and char:FindFirstChildOfClass("Humanoid")
   if not root or not hum or hum.Health<=0 or (root.Position-platform.Position).Magnitude>14 then return end
@@ -447,7 +456,7 @@ for i,entry in ipairs(exhibits) do
   for _,part in ipairs(model:GetDescendants()) do
    if part:IsA("BasePart") then part.CanCollide=true; part.CanQuery=true end
   end
-  if i==2 or i==3 then
+  if false and (i==2 or i==3) then
    local b,s=model:GetBoundingBox()
    local top=b.Position.Y-s.Y/2+(i==2 and 1.6 or 1.2)
    altarInteraction(model,b.Position,top,math.min(s.X*.45,7),math.min(s.Z*.45,7))
@@ -457,6 +466,177 @@ for i,entry in ipairs(exhibits) do
   end
  end
 end
+-- Player-owned, independent physical altars. Gallery exhibits remain inspection-only.
+local altarRemote=Instance.new("RemoteEvent")
+altarRemote.Name="AuraAltarModify"; altarRemote.Parent=ReplicatedStorage
+local ownedAltars={}
+local plotCounter=0
+local rarityNames=AltarBalance.RarityOrder
+local componentGroups={
+ [1]={{2,7},{3,8},{4,9},{5},{6}},
+ [2]={{1,7},{2,8},{4,9},{5},{6}},
+}
+local function getPlotPosition(index)
+ local col=(index-1)%5
+ local row=math.floor((index-1)/5)
+ return Vector3.new(-180+col*82,0,90+row*75)
+end
+local function sendAltarState(p,altarId)
+ local data=ownedAltars[p] and ownedAltars[p][altarId]
+ if not data then return end
+ local inventory={}
+ for i=1,5 do inventory[i]=data.inventory[i] end
+ altarRemote:FireClient(p,"state",altarId,inventory,data.equipped)
+end
+local function refreshVisuals(data)
+ for slot,parts in ipairs(data.parts) do
+  local active=data.equipped[slot]~=nil
+  for _,part in ipairs(parts) do
+   if part.Parent then
+    part.Transparency=active and (part:GetAttribute("OriginalTransparency") or 0) or 1
+    part.CanCollide=active
+    part.CanQuery=active
+   end
+  end
+ end
+end
+local function buildPersonalAltar(p,altarId,position)
+ local template=gallery:FindFirstChild("Altar "..altarId)
+ if not template then return nil end
+ local model=template:Clone()
+ model.Name="Altar "..altarId.." - "..p.UserId
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("ProximityPrompt") or obj.Name=="InspectorTrigger" or obj.Name=="MeditationSurface" then obj:Destroy() end
+ end
+ model.Parent=workspace
+ local box,bounds=model:GetBoundingBox()
+ model:PivotTo(model:GetPivot()+Vector3.new(position.X,bounds.Y/2+.05,position.Z)-box.Position)
+ local indexed={}
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("BasePart") and obj:GetAttribute("InspectIndex") then indexed[obj:GetAttribute("InspectIndex")]=obj end
+ end
+ local foundationIndex=altarId==1 and 1 or 3
+ local foundation=indexed[foundationIndex]
+ if not foundation then model:Destroy(); return nil end
+ local data={model=model,equipped={},inventory={},parts={}}
+ for slot,indices in ipairs(componentGroups[altarId]) do
+  data.parts[slot]={}
+  for _,index in ipairs(indices) do
+   local part=indexed[index]
+   if part then
+    part:SetAttribute("OriginalTransparency",part.Transparency)
+    table.insert(data.parts[slot],part)
+   end
+  end
+ end
+ refreshVisuals(data)
+ for index,part in pairs(indexed) do
+  if index~=foundationIndex then
+   local used=false
+   for _,group in ipairs(componentGroups[altarId]) do
+    if table.find(group,index) then used=true; break end
+   end
+   if not used then part.Transparency=1; part.CanCollide=false; part.CanQuery=false end
+  end
+ end
+ foundation.CanCollide=true; foundation.CanQuery=true
+ local b,s=model:GetBoundingBox()
+ local top=b.Position.Y-s.Y/2+1.2
+ altarInteraction(model,b.Position,top,math.max(3,math.min(s.X*.45,7)),math.max(3,math.min(s.Z*.45,7)),p,function(who)
+  sendAltarState(who,altarId)
+ end)
+ return data
+end
+local function updateEquippedBonus(p)
+ local slots={}
+ local byAltar=ownedAltars[p]
+ if byAltar then
+  for _,data in pairs(byAltar) do
+   for i=1,5 do
+    if data.equipped[i] then
+     -- Highest bonus across independent altars; no stacking between structures.
+     local old=slots[i]
+     local new=data.equipped[i]
+     if not old or (table.find(rarityNames,new) or 0)>(table.find(rarityNames,old) or 0) then slots[i]=new end
+    end
+   end
+  end
+ end
+ altarSlots[p]=slots
+ updateAltarBonus(p)
+end
+altarRemote.OnServerEvent:Connect(function(p,action,altarId,slot)
+ if action~="equip" and action~="unequip" and action~="close" then return end
+ if typeof(altarId)~="number" or (altarId~=1 and altarId~=2) then return end
+ local data=ownedAltars[p] and ownedAltars[p][altarId]
+ if not data or not data.model.Parent then return end
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+ if not root or (root.Position-data.model:GetPivot().Position).Magnitude>18 or meditating[p] then return end
+ if action=="close" then return end
+ if typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>5 then return end
+ if action=="equip" and data.inventory[slot] and not data.equipped[slot] then
+  data.equipped[slot]=data.inventory[slot]
+ elseif action=="unequip" and data.equipped[slot] then
+  data.equipped[slot]=nil
+ else return end
+ refreshVisuals(data)
+ updateEquippedBonus(p)
+ sendAltarState(p,altarId)
+end)
+local function spawnComponentPickup(p,altarId,slot,position)
+ local part=Instance.new("Part")
+ part.Name="Peça "..slot.." - Altar "..altarId
+ part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
+ part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false
+ part.Color=altarId==1 and Color3.fromRGB(167,106,255) or Color3.fromRGB(65,179,255)
+ part.Position=position+Vector3.new((slot-3)*3,2,11)
+ part.Parent=workspace
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.ActionText="Coletar"; prompt.ObjectText="Peça "..slot.." | Altar "..altarId
+ prompt.MaxActivationDistance=9; prompt.RequiresLineOfSight=false; prompt.Parent=part
+ prompt.Triggered:Connect(function(who)
+  if who~=p then return end
+  local data=ownedAltars[p] and ownedAltars[p][altarId]
+  local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+  if not data or not root or (root.Position-part.Position).Magnitude>11 then return end
+  if not data.inventory[slot] then
+   data.inventory[slot]="Comum"
+   sendAltarState(p,altarId)
+  end
+  part:Destroy()
+ end)
+ return part
+end
+local function createPlayerAltars(p)
+ plotCounter+=1
+ local origin=getPlotPosition(plotCounter)
+ local entries={}
+ ownedAltars[p]=entries
+ for altarId=1,2 do
+  local pos=origin+Vector3.new((altarId-1)*28,0,0)
+  entries[altarId]=buildPersonalAltar(p,altarId,pos)
+  if entries[altarId] then
+   entries[altarId].pickups={}
+   for slot=1,5 do
+    table.insert(entries[altarId].pickups,spawnComponentPickup(p,altarId,slot,pos))
+   end
+  end
+ end
+ p:SetAttribute("AltarPlotX",origin.X)
+ p:SetAttribute("AltarPlotZ",origin.Z)
+end
+Players.PlayerAdded:Connect(createPlayerAltars)
+for _,p in ipairs(Players:GetPlayers()) do createPlayerAltars(p) end
+Players.PlayerRemoving:Connect(function(p)
+ local entries=ownedAltars[p]
+ if entries then
+  for _,data in pairs(entries) do
+   if data.model then data.model:Destroy() end
+   for _,part in ipairs(data.pickups or {}) do if part.Parent then part:Destroy() end end
+  end
+ end
+ ownedAltars[p]=nil
+end)
 while true do
  local time=now()
  local count,counts=0,{}
