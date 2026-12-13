@@ -6,7 +6,7 @@ local HttpService=game:GetService("HttpService")
 local remote=RS:FindFirstChild("LobbyWoodEdit") or Instance.new("RemoteFunction")
 remote.Name="LobbyWoodEdit";remote.Parent=RS
 local ASSET="LobbyAssetPreview_100153971169388"
-local STORE=DSS:GetDataStore("LobbyStallSelectionV1")
+local STORE=DSS:GetDataStore("LobbyStallSelectionPartsV2")
 local sessions={}
 local function permitted(p)
  return p.Name=="Ghostzinhuuu21" or (game.CreatorType==Enum.CreatorType.User and p.UserId==game.CreatorId)
@@ -14,29 +14,29 @@ end
 local function stall()
  return workspace:FindFirstChild(ASSET)
 end
+local cachedItems=nil
 local function grouped()
+ if cachedItems then return cachedItems end
  local model=stall()
  if not model then return nil end
  local items={}
- -- Keep imported Models intact: a whole roof or stall section is one selectable item.
- -- Individual loose BaseParts are listed separately.
- for _,child in ipairs(model:GetChildren()) do
-  if child:IsA("Model") or child:IsA("BasePart") then
-   table.insert(items,child)
-  elseif child:IsA("Folder") then
-   for _,sub in ipairs(child:GetChildren()) do
-    if sub:IsA("Model") or sub:IsA("BasePart") then table.insert(items,sub) end
-   end
-  end
+ -- The imported asset has one outer Model wrapping multiple stalls.
+ -- List actual BaseParts, not the outer Model, so selecting a number highlights
+ -- exactly one physical component instead of the entire asset.
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("BasePart") then table.insert(items,obj) end
  end
  table.sort(items,function(a,b)
-  if a.Name~=b.Name then return a.Name<b.Name end
-  local ca=a:IsA("BasePart") and a.Position or a:GetPivot().Position
-  local cb=b:IsA("BasePart") and b.Position or b:GetPivot().Position
+  local pa=a:GetFullName()
+  local pb=b:GetFullName()
+  if pa~=pb then return pa<pb end
+  local ca,cb=a.Position,b.Position
   if ca.X~=cb.X then return ca.X<cb.X end
   if ca.Y~=cb.Y then return ca.Y<cb.Y end
-  return ca.Z<cb.Z
+  if ca.Z~=cb.Z then return ca.Z<cb.Z end
+  return tostring(a.Size)<tostring(b.Size)
  end)
+ cachedItems=items
  return items
 end
 local function center(obj)
@@ -91,7 +91,7 @@ local function exportData(p)
    pos={cf.Position.X,cf.Position.Y,cf.Position.Z},
    rot={math.deg(rx),math.deg(ry),math.deg(rz)}})
  end
- return {version=1,asset=100153971169388,items=entries}
+ return {version=2,asset=100153971169388,items=entries}
 end
 local function save(p)
  local state=session(p)
@@ -99,7 +99,7 @@ local function save(p)
  local ids={}
  for id,hidden in pairs(state.hidden) do if hidden then table.insert(ids,id) end end
  table.sort(ids)
- local ok,err=pcall(function() STORE:SetAsync("u"..p.UserId,{version=1,hidden=ids}) end)
+ local ok,err=pcall(function() STORE:SetAsync("u"..p.UserId,{version=2,hidden=ids}) end)
  return ok,err
 end
 remote.OnServerInvoke=function(p,action,id)
