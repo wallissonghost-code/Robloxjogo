@@ -51,11 +51,11 @@ round(title,8)
 label(title,"Expanda Sua Aura",17,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
 local hot=make("Frame",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-10),Size=UDim2.fromOffset(330,64),BackgroundTransparency=1})
 make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center})
+local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
 local slots={}
 local selected=nil
 local function selectSlot(i)
- selected=if selected==i then nil else i
- for j,slot in ipairs(slots) do slot.stroke.Enabled=(j==selected) end
+ if remote and i==1 and player:GetAttribute("SakuraOwned") then remote:FireServer("toggle",i) end
 end
 for i=1,5 do
  local button=make("TextButton",hot,{LayoutOrder=i,Size=UDim2.fromOffset(62,62),BackgroundColor3=Color3.fromRGB(4,27,62),BackgroundTransparency=0.18,BorderSizePixel=0,Text="",AutoButtonColor=false})
@@ -63,12 +63,28 @@ for i=1,5 do
  local number=label(button,tostring(i),14,UDim2.fromOffset(5,2),UDim2.fromOffset(20,18))
  number.TextXAlignment=Enum.TextXAlignment.Left
  local stroke=make("UIStroke",button,{Color=Color3.fromRGB(130,215,255),Thickness=2,Enabled=false})
- slots[i]={stroke=stroke}
+ local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(10,15),Size=UDim2.fromOffset(42,42),Image="rbxthumb://type=Asset&id=9742857002&w=150&h=150",Visible=false})
+ slots[i]={stroke=stroke,image=image}
  button.Activated:Connect(function() selectSlot(i) end)
 end
+local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-80),Size=UDim2.fromOffset(90,30),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=14,Text="Soltar",Visible=false})
+round(drop,6)
+local dropScale=make("UIScale",drop,{Scale=1})
+local function refreshInventory()
+ local owned=player:GetAttribute("SakuraOwned")==true
+ local equipped=owned and player:GetAttribute("SakuraEquipped")==true
+ slots[1].image.Visible=owned
+ slots[1].stroke.Enabled=equipped
+ drop.Visible=equipped
+end
+drop.Activated:Connect(function() if remote then remote:FireServer("drop",1) end end)
+player:GetAttributeChangedSignal("SakuraOwned"):Connect(refreshInventory)
+player:GetAttributeChangedSignal("SakuraEquipped"):Connect(refreshInventory)
+refreshInventory()
 local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five}
 UIS.InputBegan:Connect(function(input,processed)
  if processed then return end
+ if input.KeyCode==Enum.KeyCode.G and drop.Visible and remote then remote:FireServer("drop",1); return end
  for i,key in ipairs(keys) do if input.KeyCode==key then selectSlot(i) break end end
 end)
 local statScale=make("UIScale",stats,{Scale=1})
@@ -83,6 +99,8 @@ local function resize()
  s=math.max(0.15,s)
  statScale.Scale=s
  hotScale.Scale=s
+ dropScale.Scale=s
+ drop.Position=UDim2.new(0.5,0,1,-margin-66*s)
  titleScale.Scale=math.min(1,math.max(0.4,math.min(w/650,h/650)))
  -- Stats content extends to y=102; frame height matches its actual content.
  stats.Size=UDim2.fromOffset(320,102)
