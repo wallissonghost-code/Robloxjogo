@@ -54,6 +54,30 @@ coords.BackgroundTransparency=.15; coords.BackgroundColor3=Color3.fromRGB(8,32,6
 local hot=make("Frame",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-10),Size=UDim2.fromOffset(330,64),BackgroundTransparency=1})
 make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center})
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
+local function showToolPreview(parent,tool,z)
+ local old=parent:FindFirstChild("Tool3DPreview")
+ if old then old:Destroy() end
+ if not tool or not tool:GetAttribute("AltarComponent") then return end
+ local handle=tool:FindFirstChild("Handle")
+ if not handle or not handle:IsA("BasePart") then return end
+ local view=Instance.new("ViewportFrame")
+ view.Name="Tool3DPreview"; view.BackgroundTransparency=1
+ view.Size=UDim2.new(1,-6,1,-16); view.Position=UDim2.fromOffset(3,4)
+ view.ZIndex=z or 5; view.Ambient=Color3.fromRGB(190,200,220)
+ view.LightColor=Color3.fromRGB(255,255,255); view.LightDirection=Vector3.new(-1,-1,-1)
+ view.Parent=parent
+ local world=Instance.new("WorldModel"); world.Parent=view
+ local copy=handle:Clone()
+ for _,child in ipairs(copy:GetDescendants()) do
+  if child:IsA("ParticleEmitter") or child:IsA("PointLight") or child:IsA("Highlight") or child:IsA("ProximityPrompt") or child:IsA("Script") or child:IsA("LocalScript") then child:Destroy() end
+ end
+ copy.Anchored=true; copy.Transparency=0
+ copy.CFrame=CFrame.Angles(math.rad(-18),math.rad(35),0)
+ copy.Parent=world
+ local camera=Instance.new("Camera"); camera.Parent=view; view.CurrentCamera=camera
+ local radius=math.max(copy.Size.X,copy.Size.Y,copy.Size.Z)
+ camera.CFrame=CFrame.lookAt(Vector3.new(radius*1.35,radius*.8,radius*2.1),Vector3.zero)
+end
 local slots={}
 local hotbarTools={}
 local hotbarTotal=0
@@ -78,7 +102,7 @@ for i=1,5 do
  local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(4,10),Size=UDim2.fromOffset(54,50),Visible=false})
  local name=label(button,"",10,UDim2.fromOffset(2,33),UDim2.fromOffset(58,24))
  name.TextWrapped=true; name.Visible=false
- slots[i]={stroke=stroke,image=image,name=name}
+ slots[i]={stroke=stroke,image=image,name=name,button=button}
  button.Activated:Connect(function() selectSlot(i) end)
 end
 local bagButton=make("TextButton",hot,{LayoutOrder=6,Size=UDim2.fromOffset(62,62),BackgroundColor3=Color3.fromRGB(13,44,76),BackgroundTransparency=.08,BorderSizePixel=0,Text="▣",TextColor3=Color3.fromRGB(192,222,246),Font=Enum.Font.GothamBold,TextSize=29,AutoButtonColor=true})
@@ -113,6 +137,7 @@ local function drawBackpack()
   local num=label(tile,tostring(i+5),10,UDim2.fromOffset(4,2),UDim2.fromOffset(25,14));num.ZIndex=23;num.TextXAlignment=Enum.TextXAlignment.Left
   local itemName=tool:GetAttribute("AltarComponent") and ("Altar "..tostring(tool:GetAttribute("AltarId")).."\nPeça "..tostring(tool:GetAttribute("ComponentSlot"))) or tool.Name
   local name=label(tile,itemName,10,UDim2.fromOffset(3,18),UDim2.fromOffset(60,39));name.ZIndex=23;name.TextWrapped=true
+  showToolPreview(tile,tool,23)
   tile.Activated:Connect(function() equipBackpackTool(tool) end)
   table.insert(backpackEntries,tile)
  end
@@ -152,10 +177,14 @@ refreshInventory=function()
   local tool=found[i]
   hotbarTools[i]=tool
   local ui=slots[i]
+  if ui.previewTool~=tool then
+   showToolPreview(ui.button,tool,5)
+   ui.previewTool=tool
+  end
   ui.stroke.Enabled=tool~=nil
   ui.stroke.Color=tool and tool.Parent==char and Color3.fromRGB(130,215,255) or Color3.fromRGB(235,170,65)
   ui.image.Visible=tool~=nil and tool.TextureId~=""
-  ui.name.Visible=tool~=nil and tool.TextureId==""
+  ui.name.Visible=tool~=nil and tool.TextureId=="" and not tool:GetAttribute("AltarComponent")
   if tool then
    ui.image.Image=tool.TextureId
    ui.name.Text=tool:GetAttribute("AltarComponent") and ("Altar "..tool:GetAttribute("AltarId").."\nPeça "..tool:GetAttribute("ComponentSlot")) or tool.Name
