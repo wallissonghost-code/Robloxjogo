@@ -193,19 +193,19 @@ end)
 -- Owner-only visual inspector. All changes are local and reversible.
 local inspectorRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraAssetInspector",15)
 if inspectorRemote then
- local panel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.47),Size=UDim2.fromOffset(310,325),BackgroundColor3=Color3.fromRGB(13,27,47),BorderSizePixel=0,Visible=false,ZIndex=20})
+ local panel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.22,.46),Size=UDim2.fromOffset(238,250),BackgroundColor3=Color3.fromRGB(13,27,47),BackgroundTransparency=.32,BorderSizePixel=0,Visible=false,ZIndex=20})
  round(panel,10)
  local panelScale=make("UIScale",panel,{Scale=1})
- local heading=label(panel,"Inspecionar",17,UDim2.fromOffset(12,8),UDim2.fromOffset(235,28)); heading.ZIndex=21; heading.TextXAlignment=Enum.TextXAlignment.Left
- local close=make("TextButton",panel,{Position=UDim2.fromOffset(270,8),Size=UDim2.fromOffset(30,28),Text="X",Font=Enum.Font.GothamBold,TextSize=18,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(80,45,55),ZIndex=22});round(close,5)
- local info=label(panel,"",12,UDim2.fromOffset(12,39),UDim2.fromOffset(280,24));info.ZIndex=21;info.TextXAlignment=Enum.TextXAlignment.Left
- local scrolling=make("ScrollingFrame",panel,{Position=UDim2.fromOffset(10,70),Size=UDim2.fromOffset(290,205),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=21})
- local grid=make("UIGridLayout",scrolling,{CellSize=UDim2.fromOffset(49,42),CellPadding=UDim2.fromOffset(7,7),SortOrder=Enum.SortOrder.LayoutOrder})
- local restore=make("TextButton",panel,{Position=UDim2.fromOffset(10,283),Size=UDim2.fromOffset(290,32),Text="Restaurar todas",Font=Enum.Font.GothamBold,TextSize=14,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(42,79,118),ZIndex=21});round(restore,6)
+ local heading=label(panel,"Inspecionar",17,UDim2.fromOffset(12,8),UDim2.fromOffset(188,25)); heading.ZIndex=21; heading.TextXAlignment=Enum.TextXAlignment.Left
+ local close=make("TextButton",panel,{Position=UDim2.fromOffset(201,7),Size=UDim2.fromOffset(29,27),Text="X",Font=Enum.Font.GothamBold,TextSize=18,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(80,45,55),ZIndex=22});round(close,5)
+ local info=label(panel,"",12,UDim2.fromOffset(12,34),UDim2.fromOffset(214,24));info.ZIndex=21;info.TextXAlignment=Enum.TextXAlignment.Left
+ local scrolling=make("ScrollingFrame",panel,{Position=UDim2.fromOffset(10,62),Size=UDim2.fromOffset(218,144),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=21})
+ local grid=make("UIGridLayout",scrolling,{CellSize=UDim2.fromOffset(35,32),CellPadding=UDim2.fromOffset(7,7),SortOrder=Enum.SortOrder.LayoutOrder})
+ local restore=make("TextButton",panel,{Position=UDim2.fromOffset(10,211),Size=UDim2.fromOffset(218,30),Text="Restaurar todas",Font=Enum.Font.GothamBold,TextSize=14,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(42,79,118),ZIndex=21});round(restore,6)
  local currentModel,parts={},{}
  local hidden={}
  local function restoreAll()
-  for _,part in ipairs(parts) do if part and part.Parent then part.LocalTransparencyModifier=0 end end
+  for _,part in pairs(parts) do if part and part.Parent then part.LocalTransparencyModifier=0 end end
   hidden={}
  end
  local function dismiss() restoreAll();panel.Visible=false;currentModel=nil;parts={} end
@@ -233,8 +233,9 @@ if inspectorRemote then
   info.Text=tostring(count).." peças | Toque para ocultar"
   for i=1,count do
    local part=parts[i]
-   local button=make("TextButton",scrolling,{LayoutOrder=i,Text=tostring(i),Font=Enum.Font.GothamBold,TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(39,61,89),BorderSizePixel=0,ZIndex=22})
+   local button=make("TextButton",scrolling,{LayoutOrder=i,Text=tostring(i),Font=Enum.Font.GothamBold,TextSize=14,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(39,61,89),BackgroundTransparency=.18,BorderSizePixel=0,ZIndex=22})
    round(button,5)
+   if not part then button.Text=tostring(i).."×"; button.BackgroundColor3=Color3.fromRGB(75,48,52); button.AutoButtonColor=false end
    button.Activated:Connect(function()
     if not part or not part.Parent then return end
     hidden[i]=not hidden[i]
@@ -247,13 +248,14 @@ if inspectorRemote then
    end)
   end
   local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
-  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/310,(h-30)/325)))
+  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/238,(h-30)/250)))
+  panel.Position=UDim2.fromScale(w<650 and .22 or .15,.46)
   panel.Visible=true
  end
  inspectorRemote.OnClientEvent:Connect(openInspector)
  gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
   local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
-  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/310,(h-30)/325)))
+  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/238,(h-30)/250)))
  end)
  player.CharacterRemoving:Connect(dismiss)
 end
