@@ -9,42 +9,67 @@ local dashVisual=RS:WaitForChild("AuraDashVisual")
 local visualUntil=0
 local visualDirection=Vector3.new(0,0,-1)
 local cameraTurn=nil
-dashVisual.OnClientEvent:Connect(function(duration,dir)
- visualUntil=os.clock()+duration
- if typeof(dir)=="Vector3" then
-  visualDirection=dir
-  if math.abs(dir.Y)<.5 then
-   local camera=workspace.CurrentCamera
-   local look=camera and camera.CFrame.LookVector
-   local flat=look and Vector3.new(look.X,0,look.Z)
-   if flat and flat.Magnitude>.01 then
-    flat=flat.Unit
-    local target=Vector3.new(dir.X,0,dir.Z).Unit
-    local angle=math.atan2(flat:Cross(target).Y,flat:Dot(target))
-    -- Follow most of the change, but preserve a little manual camera freedom.
-    cameraTurn={remaining=angle*.85,untilTime=os.clock()+.32}
-   end
-  else
-   cameraTurn=nil
+local function stopCameraTurn()
+ if cameraTurn then
+  local camera=cameraTurn.camera
+  if camera and camera.Parent and camera.CameraType==Enum.CameraType.Scriptable then
+   camera.CameraType=cameraTurn.originalType
   end
  end
-end)
--- Apply camera yaw after Roblox's default camera controller updates.
-RunService:BindToRenderStep("AuraDashCameraFollow",Enum.RenderPriority.Camera.Value+1,function(dt)
- local turn=cameraTurn
- if not turn then return end
+ cameraTurn=nil
+end
+dashVisual.OnClientEvent:Connect(function(duration,dir)
+ visualUntil=os.clock()+duration
+ if typeof(dir)~="Vector3" then return end
+ visualDirection=dir
+ stopCameraTurn()
+ if math.abs(dir.Y)>=.5 then return end
  local camera=workspace.CurrentCamera
  local character=player.Character
  local root=character and character:FindFirstChild("HumanoidRootPart")
- if not camera or not root then cameraTurn=nil;return end
- local remainingTime=turn.untilTime-os.clock()
- if remainingTime<=0 or math.abs(turn.remaining)<.002 then cameraTurn=nil;return end
- local fraction=math.min(1,dt/math.max(remainingTime,.016))
- local step=turn.remaining*fraction
- turn.remaining-=step
- local pivot=root.Position
- local rotation=CFrame.fromAxisAngle(Vector3.yAxis,step)
- camera.CFrame=CFrame.new(pivot)*rotation*CFrame.new(-pivot)*camera.CFrame
+ if not camera or not root then return end
+ local target=Vector3.new(dir.X,0,dir.Z)
+ if target.Magnitude<.1 then return end
+ target=target.Unit
+ -- Use the actual camera offset around the character. Scriptable temporarily
+ -- prevents Roblox's default camera module from undoing the yaw every frame.
+ local offset=camera.CFrame.Position-root.Position
+ local flat=Vector3.new(-offset.X,0,-offset.Z)
+ if flat.Magnitude<.1 then
+  local look=camera.CFrame.LookVector
+  flat=Vector3.new(look.X,0,look.Z)
+ end
+ if flat.Magnitude<.1 then return end
+ flat=flat.Unit
+ local yaw=math.atan2(flat:Cross(target).Y,flat:Dot(target))
+ if math.abs(yaw)<.035 then return end
+ local oldType=camera.CameraType
+ local initial=camera.CFrame
+ camera.CameraType=Enum.CameraType.Scriptable
+ cameraTurn={
+  camera=camera,originalType=oldType,initial=initial,
+  startPivot=root.Position,yaw=yaw,start=os.clock(),duration=.32
+ }
+end)
+RunService:BindToRenderStep("AuraDashCameraFollow",Enum.RenderPriority.Camera.Value+2,function()
+ local turn=cameraTurn
+ if not turn then return end
+ local camera=turn.camera
+ local character=player.Character
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ if not camera or workspace.CurrentCamera~=camera or not root then
+  stopCameraTurn()
+  return
+ end
+ local progress=math.clamp((os.clock()-turn.start)/turn.duration,0,1)
+ local eased=progress*progress*(3-2*progress)
+ local rotation=CFrame.fromAxisAngle(Vector3.yAxis,turn.yaw*eased)
+ local relative=turn.initial.Position-turn.startPivot
+ local position=root.Position+rotation:VectorToWorldSpace(relative)
+ local look=rotation:VectorToWorldSpace(turn.initial.LookVector)
+ local up=rotation:VectorToWorldSpace(turn.initial.UpVector)
+ camera.CFrame=CFrame.lookAt(position,position+look,up)
+ if progress>=1 then stopCameraTurn() end
 end)
 local COOLDOWN=3
 local nextReady=0
@@ -302,7 +327,7 @@ RunService.RenderStepped:Connect(function()
  endpoint.Transparency=dist>=3 and .1 or 1
  if dist>=3 then endpoint.Position=origin+dir*dist-Vector3.new(0,2.1,0) end
 end)
-player.CharacterAdded:Connect(function() cameraTurn=nil;tapSerial+=1;lastTap=0;resetAim() end)
+player.CharacterAdded:Connect(function() stopCameraTurn();tapSerial+=1;lastTap=0;resetAim() end)
 
 -- Play a real Roblox running animation instead of procedural joint offsets.
 -- Moving HumanoidRootPart by CFrame does not drive the default Animate walk/run state.
