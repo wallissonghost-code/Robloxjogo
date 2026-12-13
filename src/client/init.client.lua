@@ -175,6 +175,87 @@ task.spawn(function()
  end
 end)
 
+-- Nearby altar equipment panel; server validates ownership, distance and inventory.
+local altarRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraAltarModify",15)
+local altarPanel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.47),Size=UDim2.fromOffset(290,315),BackgroundColor3=Color3.fromRGB(13,27,47),BorderSizePixel=0,Visible=false,ZIndex=30})
+round(altarPanel,10)
+local altarPanelScale=make("UIScale",altarPanel,{Scale=1})
+local altarHeading=label(altarPanel,"Modificar altar",19,UDim2.fromOffset(12,8),UDim2.fromOffset(228,30))
+altarHeading.ZIndex=31; altarHeading.TextXAlignment=Enum.TextXAlignment.Left
+local altarClose=make("TextButton",altarPanel,{Position=UDim2.fromOffset(253,8),Size=UDim2.fromOffset(28,28),Text="X",Font=Enum.Font.GothamBold,TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(100,46,57),ZIndex=32})
+round(altarClose,5)
+local foundationInfo=label(altarPanel,"Fundação fixa | Não removível",12,UDim2.fromOffset(12,42),UDim2.fromOffset(266,23))
+foundationInfo.TextXAlignment=Enum.TextXAlignment.Left; foundationInfo.ZIndex=31
+local altarRows={}
+local currentAltar
+local function closeAltar()
+ if currentAltar and altarRemote then altarRemote:FireServer("close",currentAltar) end
+ altarPanel.Visible=false; currentAltar=nil
+end
+altarClose.Activated:Connect(closeAltar)
+for slot=1,5 do
+ local y=70+(slot-1)*47
+ local bg=make("Frame",altarPanel,{Position=UDim2.fromOffset(10,y),Size=UDim2.fromOffset(270,42),BackgroundColor3=Color3.fromRGB(29,49,76),BorderSizePixel=0,ZIndex=31})
+ round(bg,6)
+ local info=label(bg,"Espaço "..slot.." - Vazio",12,UDim2.fromOffset(9,3),UDim2.fromOffset(170,36))
+ info.ZIndex=32; info.TextXAlignment=Enum.TextXAlignment.Left; info.TextWrapped=true
+ local button=make("TextButton",bg,{Position=UDim2.fromOffset(179,5),Size=UDim2.fromOffset(82,32),Text="Bloqueado",Font=Enum.Font.GothamBold,TextSize=12,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(55,77,104),BorderSizePixel=0,ZIndex=32})
+ round(button,5)
+ altarRows[slot]={info=info,button=button}
+ button.Activated:Connect(function()
+  if not currentAltar or not altarRemote then return end
+  local action=button:GetAttribute("Action")
+  if action then altarRemote:FireServer(action,currentAltar,slot) end
+ end)
+end
+local function redrawAltar(altarId,inventory,equipped)
+ currentAltar=altarId
+ altarHeading.Text="Altar "..altarId.." | Modificar"
+ foundationInfo.Text="Fundação fixa: peça "..(altarId==1 and "1" or "3")
+ for slot,row in ipairs(altarRows) do
+  local rarity=inventory[slot]
+  local worn=equipped[slot]
+  row.info.Text="Peça "..slot.."  |  "..(worn and ("Equipada - "..worn) or rarity and ("Disponível - "..rarity) or "Não encontrada")
+  local action=worn and "unequip" or rarity and "equip" or nil
+  row.button:SetAttribute("Action",action)
+  row.button.Text=worn and "Remover" or rarity and "Equipar" or "Sem peça"
+  row.button.BackgroundColor3=action and Color3.fromRGB(44,112,160) or Color3.fromRGB(55,77,104)
+ end
+ local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+ altarPanelScale.Scale=math.min(1,math.max(.48,math.min((w-20)/290,(h-24)/315)))
+ altarPanel.Visible=true
+end
+if altarRemote then
+ altarRemote.OnClientEvent:Connect(function(action,altarId,inventory,equipped)
+  if action=="state" and not player:GetAttribute("Meditating") then redrawAltar(altarId,inventory,equipped) end
+ end)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+ local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+ altarPanelScale.Scale=math.min(1,math.max(.48,math.min((w-20)/290,(h-24)/315)))
+end)
+local function refreshMeditationUi()
+ local meditating=player:GetAttribute("Meditating")==true
+ if meditating then closeAltar() end
+ hot.Visible=not meditating
+ drop.Visible=not meditating and player:GetAttribute("SakuraEquipped")==true
+ altarPanel.Visible=altarPanel.Visible and not meditating
+end
+player:GetAttributeChangedSignal("Meditating"):Connect(refreshMeditationUi)
+player:GetAttributeChangedSignal("SakuraEquipped"):Connect(refreshMeditationUi)
+refreshMeditationUi()
+task.spawn(function()
+ while gui.Parent do
+  if currentAltar and altarPanel.Visible then
+   local char=player.Character
+   local root=char and char:FindFirstChild("HumanoidRootPart")
+   local folder=workspace:FindFirstChild("AssetGallery")
+   local own=workspace:FindFirstChild("Altar "..currentAltar.." - "..player.UserId)
+   if not root or not own or (root.Position-own:GetPivot().Position).Magnitude>18 then closeAltar() end
+  end
+  task.wait(.3)
+ end
+end)
 local meditationRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraMeditation",15)
 local lastExit=0
 local function exitMeditation()
