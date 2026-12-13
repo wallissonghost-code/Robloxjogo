@@ -55,7 +55,7 @@ if humanoid then
 end
 for _,part in ipairs(npc:GetDescendants()) do
     if part:IsA("BasePart") then
-        part.Anchored = true
+        part.Anchored = (part.Name == "HumanoidRootPart")
         part.CanCollide = false
         part.CanTouch = false
         part.CanQuery = false
