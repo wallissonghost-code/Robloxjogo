@@ -4,7 +4,7 @@ local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local remote=Instance.new("RemoteFunction");remote.Name="AuraDash";remote.Parent=RS
 local fx=Instance.new("RemoteEvent");fx.Name="AuraDashVisual";fx.Parent=RS
-local DURATION=.5
+local DURATION=.65
 local COOLDOWN=3
 local COST=5
 local last={}
@@ -67,6 +67,9 @@ remote.OnServerInvoke=function(p,requested)
  fx:FireClient(p,DURATION,dir)
  local original=hum.AutoRotate
  hum.AutoRotate=false
+ local horizontalDir=Vector3.new(dir.X,0,dir.Z)
+ local desiredFacing=horizontalDir.Magnitude>.5 and CFrame.lookAt(Vector3.zero,horizontalDir.Unit) or nil
+ local TURN_TIME=.18
  local elapsed=0
  local traveled=0
  local connection
@@ -80,6 +83,14 @@ remote.OnServerInvoke=function(p,requested)
   if p.Character~=char or hum.Health<=0 or not root.Parent then stop();return end
   elapsed=math.min(DURATION,elapsed+dt)
   local progress=elapsed/DURATION
+  -- Face the travel direction during the run, without delaying translation.
+  if desiredFacing then
+   local turnAlpha=math.min(1,dt/TURN_TIME*2)
+   local currentRotation=root.CFrame-root.Position
+   local targetRotation=desiredFacing
+   local rotated=currentRotation:Lerp(targetRotation,turnAlpha)
+   root.CFrame=CFrame.new(root.Position)*rotated
+  end
   local eased=progress*progress*(3-2*progress)
   local target=available*eased
   local step=math.max(0,target-traveled)
