@@ -674,12 +674,25 @@ local function spawnComponentPickup(p,altarId,slot,position)
  tool:SetAttribute("Rarity",rarity)
  tool:SetAttribute("AltarComponent",true)
  tool.ToolTip="Componente do Altar "..altarId
- local part=Instance.new("Part")
- part.Name="Handle"; part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
- part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
- part.Color=auraColors[rarity]
+ local data=ownedAltars[p] and ownedAltars[p][altarId]
+ local original=data and data.parts[slot] and data.parts[slot][1]
+ if not original then tool:Destroy(); return nil end
+ -- Clone the actual asset MeshPart/Part, retaining mesh geometry and textures.
+ local part=original:Clone()
+ for _,child in ipairs(part:GetDescendants()) do
+  if child:IsA("Script") or child:IsA("LocalScript") or child:IsA("ProximityPrompt") or child:IsA("WeldConstraint") or child:IsA("JointInstance") or child:IsA("ParticleEmitter") or child:IsA("PointLight") or child:IsA("Highlight") then child:Destroy() end
+ end
+ part.Name="Handle"
+ local biggest=math.max(part.Size.X,part.Size.Y,part.Size.Z)
+ local factor=math.min(1,2.5/math.max(biggest,.01))
+ part.Size=part.Size*factor
+ part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
+ part.Transparency=0
+ part.CastShadow=false
  decorateAltarPart(part,rarity,true)
- part.Position=position+Vector3.new((slot-3)*3,2,11)
+ local groundPosition=position+Vector3.new((slot-4.5)*3.4,math.max(1.4,part.Size.Y*.55),11)
+ part.CFrame=CFrame.new(groundPosition)*CFrame.Angles(0,math.rad(slot*32),0)
+ tool.Grip=CFrame.new(0,-.5,0)
  part.Parent=tool
  tool.Parent=workspace
  local prompt=Instance.new("ProximityPrompt")
@@ -703,7 +716,7 @@ end
 local componentDrop=Instance.new("RemoteEvent")
 componentDrop.Name="AuraComponentDrop"; componentDrop.Parent=ReplicatedStorage
 componentDrop.OnServerEvent:Connect(function(p,altarId,slot)
- if typeof(altarId)~="number" or typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>5 then return end
+ if typeof(altarId)~="number" or typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>AltarBalance.SlotCount then return end
  local data=ownedAltars[p] and ownedAltars[p][altarId]
  if not data or data.equipped[slot] then return end
  local tool=data.tools[slot]
@@ -745,7 +758,8 @@ local function createPlayerAltars(p)
   if entries[altarId] then
    entries[altarId].pickups={}
    for slot=1,AltarBalance.SlotCount do
-    table.insert(entries[altarId].pickups,spawnComponentPickup(p,altarId,slot,pos))
+    local pickup=spawnComponentPickup(p,altarId,slot,pos)
+    if pickup then table.insert(entries[altarId].pickups,pickup) end
    end
   end
  end
