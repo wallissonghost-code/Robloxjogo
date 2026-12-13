@@ -42,7 +42,87 @@ if item then
 end
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AltarBalance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).Altar
+local Progression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).Progression
 local altarSlots = {}
+local lastCombat = {}
+local function updateLevelStats(p,level)
+ local maxEnergy=Progression.EnergyForLevel(level)
+ local previousMax=p:GetAttribute("MaxEnergy") or 100
+ p:SetAttribute("MaxEnergy",maxEnergy)
+ p:SetAttribute("Energy",math.clamp((p:GetAttribute("Energy") or previousMax)+(maxEnergy-previousMax),0,maxEnergy))
+ local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if hum then
+  local previousHealth=hum.MaxHealth
+  hum.MaxHealth=Progression.HealthForLevel(level)
+  hum.Health=math.min(hum.MaxHealth,hum.Health+math.max(0,hum.MaxHealth-previousHealth))
+ end
+end
+local function awardAura(p,amount)
+ if not p.Parent or amount<=0 then return end
+ local level=p:GetAttribute("Level") or 1
+ local xp=(p:GetAttribute("XP") or 0)+amount
+ local threshold=Progression.RequiredAura(level)
+ while xp>=threshold and level<10000 do
+  xp-=threshold
+  level+=1
+  threshold=Progression.RequiredAura(level)
+ end
+ p:SetAttribute("Level",level)
+ p:SetAttribute("XP",math.round(xp*100)/100)
+ p:SetAttribute("MaxXP",threshold)
+ p:SetAttribute("Aura",(p:GetAttribute("Aura") or 0)+amount)
+ updateLevelStats(p,level)
+end
+local function initializeProgression(p)
+ p:SetAttribute("Level",1)
+ p:SetAttribute("XP",0)
+ p:SetAttribute("MaxXP",Progression.RequiredAura(1))
+ p:SetAttribute("Energy",100)
+ p:SetAttribute("MaxEnergy",100)
+ p.CharacterAdded:Connect(function(char)
+  local hum=char:WaitForChild("Humanoid",10)
+  if hum then
+   hum.MaxHealth=Progression.HealthForLevel(p:GetAttribute("Level") or 1)
+   hum.Health=hum.MaxHealth
+  end
+ end)
+end
+Players.PlayerAdded:Connect(initializeProgression)
+for _,p in ipairs(Players:GetPlayers()) do initializeProgression(p) end
+Players.PlayerRemoving:Connect(function(p) lastCombat[p]=nil end)
+-- Ability energy is validated and deducted only on the server.
+local abilityRemote=Instance.new("RemoteFunction")
+abilityRemote.Name="AuraUseEnergy"
+abilityRemote.Parent=ReplicatedStorage
+abilityRemote.OnServerInvoke=function(p,ability)
+ if typeof(ability)~="string" then return false end
+ local cost=Progression.AbilityCosts[ability]
+ if not cost then return false end
+ local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+ if not hum or hum.Health<=0 or p:GetAttribute("Meditating") then return false end
+ local current=p:GetAttribute("Energy") or 0
+ if current<cost then return false end
+ -- Reserve energy only: combat actions must be implemented and validated separately.
+ if ability~="Basic" then
+  p:SetAttribute("Energy",current-cost)
+  lastCombat[p]=workspace:GetServerTimeNow()
+ end
+ return true
+end
+task.spawn(function()
+ while true do
+  task.wait(1)
+  for _,p in ipairs(Players:GetPlayers()) do
+   local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+   if hum and hum.Health>0 then
+    local maxEnergy=p:GetAttribute("MaxEnergy") or 100
+    local combat=workspace:GetServerTimeNow()-(lastCombat[p] or -math.huge)<Progression.CombatDuration
+    local regen=p:GetAttribute("Meditating") and Progression.MeditationEnergyRegen or (combat and Progression.EnergyRegenInCombat or Progression.EnergyRegenOutOfCombat)
+    p:SetAttribute("Energy",math.min(maxEnergy,(p:GetAttribute("Energy") or maxEnergy)+regen))
+   end
+  end
+ end
+end)
 local function updateAltarBonus(p)
  local slots=altarSlots[p] or {}
  p:SetAttribute("AltarBonusPercent",AltarBalance.GetBonusPercent(slots))
@@ -239,7 +319,7 @@ local function altarInteraction(model,center,top,width,depth)
      nextReward+=ticks
      local bonus=AltarBalance.GetBonusPercent(altarSlots[p])
      local gain=AltarBalance.BaseAuraPerSecond*(1+bonus/100)*ticks
-     p:SetAttribute("Aura",math.round(((p:GetAttribute("Aura") or 0)+gain)*100)/100)
+     awardAura(p,gain)
     end
     task.wait(.1)
    end
