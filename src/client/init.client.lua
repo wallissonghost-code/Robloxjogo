@@ -56,8 +56,11 @@ make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDi
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
 local slots={}
 local hotbarTools={}
-local hotbarPage=1
 local hotbarTotal=0
+local backpackOpen=false
+local backpackEntries={}
+local backpackTools={}
+local refreshInventory
 local function selectSlot(i)
  local tool=hotbarTools[i]
  if not tool then return end
@@ -78,12 +81,47 @@ for i=1,5 do
  slots[i]={stroke=stroke,image=image,name=name}
  button.Activated:Connect(function() selectSlot(i) end)
 end
-local refreshInventory
-local pageButton=make("TextButton",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-150),Size=UDim2.fromOffset(105,27),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=12,Text="Itens 1/1",Visible=false})
-round(pageButton,5)
-pageButton.Activated:Connect(function()
- hotbarPage=hotbarPage%math.max(1,math.ceil(hotbarTotal/5))+1
- refreshInventory()
+local bagButton=make("TextButton",hot,{LayoutOrder=6,Size=UDim2.fromOffset(62,62),BackgroundColor3=Color3.fromRGB(13,44,76),BackgroundTransparency=.08,BorderSizePixel=0,Text="▣",TextColor3=Color3.fromRGB(192,222,246),Font=Enum.Font.GothamBold,TextSize=29,AutoButtonColor=true})
+round(bagButton,5)
+local bagNumber=label(bagButton,"6",13,UDim2.fromOffset(5,2),UDim2.fromOffset(20,18)); bagNumber.TextXAlignment=Enum.TextXAlignment.Left
+local bagCount=label(bagButton,"",10,UDim2.fromOffset(24,44),UDim2.fromOffset(34,15)); bagCount.TextColor3=Color3.fromRGB(169,204,229)
+local bagPanel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-86),Size=UDim2.fromOffset(392,192),BackgroundColor3=Color3.fromRGB(11,27,49),BorderSizePixel=0,Visible=false,ZIndex=20})
+round(bagPanel,9)
+local bagPanelScale=make("UIScale",bagPanel,{Scale=1})
+local bagHeader=label(bagPanel,"MOCHILA",15,UDim2.fromOffset(12,7),UDim2.fromOffset(200,24));bagHeader.ZIndex=21;bagHeader.TextXAlignment=Enum.TextXAlignment.Left
+local bagClose=make("TextButton",bagPanel,{Position=UDim2.fromOffset(352,6),Size=UDim2.fromOffset(32,28),BackgroundColor3=Color3.fromRGB(76,41,57),BorderSizePixel=0,Text="X",Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),TextSize=15,ZIndex=22})
+round(bagClose,5)
+bagClose.Activated:Connect(function() backpackOpen=false; bagPanel.Visible=false end)
+local bagScroll=make("ScrollingFrame",bagPanel,{Position=UDim2.fromOffset(10,40),Size=UDim2.fromOffset(372,143),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=UDim2.fromOffset(0,0),ZIndex=21})
+local bagGrid=make("UIGridLayout",bagScroll,{CellSize=UDim2.fromOffset(66,61),CellPadding=UDim2.fromOffset(7,7),SortOrder=Enum.SortOrder.LayoutOrder})
+bagGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+ bagScroll.CanvasSize=UDim2.fromOffset(0,bagGrid.AbsoluteContentSize.Y+6)
+end)
+local function equipBackpackTool(tool)
+ local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+ if not hum or not tool then return end
+ if tool.Parent==player.Character then hum:UnequipTools()
+ elseif tool.Parent==player:FindFirstChildOfClass("Backpack") then hum:EquipTool(tool) end
+ backpackOpen=false; bagPanel.Visible=false
+end
+local function drawBackpack()
+ for _,entry in ipairs(backpackEntries) do entry:Destroy() end
+ table.clear(backpackEntries)
+ for i,tool in ipairs(backpackTools) do
+  local tile=make("TextButton",bagScroll,{LayoutOrder=i,Size=UDim2.fromOffset(66,61),BackgroundColor3=Color3.fromRGB(28,55,88),BorderSizePixel=0,Text="",ZIndex=22})
+  round(tile,5)
+  local num=label(tile,tostring(i+5),10,UDim2.fromOffset(4,2),UDim2.fromOffset(25,14));num.ZIndex=23;num.TextXAlignment=Enum.TextXAlignment.Left
+  local itemName=tool:GetAttribute("AltarComponent") and ("Altar "..tostring(tool:GetAttribute("AltarId")).."\nPeça "..tostring(tool:GetAttribute("ComponentSlot"))) or tool.Name
+  local name=label(tile,itemName,10,UDim2.fromOffset(3,18),UDim2.fromOffset(60,39));name.ZIndex=23;name.TextWrapped=true
+  tile.Activated:Connect(function() equipBackpackTool(tool) end)
+  table.insert(backpackEntries,tile)
+ end
+ bagHeader.Text="MOCHILA  ·  "..tostring(#backpackTools).." itens"
+end
+bagButton.Activated:Connect(function()
+ backpackOpen=not backpackOpen
+ bagPanel.Visible=backpackOpen and not player:GetAttribute("Meditating")
+ if backpackOpen then drawBackpack() end
 end)
 local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-80),Size=UDim2.fromOffset(90,30),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=14,Text="Soltar",Visible=false})
 round(drop,6)
@@ -104,11 +142,13 @@ refreshInventory=function()
   return rank(a)<rank(b)
  end)
  hotbarTotal=#found
- local pages=math.max(1,math.ceil(#found/5))
- hotbarPage=math.min(hotbarPage,pages)
+ table.clear(backpackTools)
+ for i=6,#found do table.insert(backpackTools,found[i]) end
+ bagCount.Text=#backpackTools>0 and tostring(#backpackTools) or ""
  selectedTool=nil
+ for _,tool in ipairs(found) do if tool.Parent==char then selectedTool=tool end end
  for i=1,5 do
-  local tool=found[(hotbarPage-1)*5+i]
+  local tool=found[i]
   hotbarTools[i]=tool
   local ui=slots[i]
   ui.stroke.Enabled=tool~=nil
@@ -118,12 +158,11 @@ refreshInventory=function()
   if tool then
    ui.image.Image=tool.TextureId
    ui.name.Text=tool:GetAttribute("AltarComponent") and ("Altar "..tool:GetAttribute("AltarId").."\nPeça "..tool:GetAttribute("ComponentSlot")) or tool.Name
-   if tool.Parent==char then selectedTool=tool end
+
   end
  end
  drop.Visible=selectedTool~=nil and not player:GetAttribute("Meditating")
- pageButton.Visible=pages>1 and not player:GetAttribute("Meditating")
- pageButton.Text="Itens "..hotbarPage.."/"..pages
+ if backpackOpen then drawBackpack() end
 end
 local function dropSelected()
  if not selectedTool then return end
@@ -153,6 +192,7 @@ local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Fo
 UIS.InputBegan:Connect(function(input,processed)
  if processed then return end
  if input.KeyCode==Enum.KeyCode.G and drop.Visible then dropSelected(); return end
+ if input.KeyCode==Enum.KeyCode.Six then bagButton:Activate(); return end
  for i,key in ipairs(keys) do if input.KeyCode==key then selectSlot(i) break end end
 end)
 local statScale=make("UIScale",stats,{Scale=1})
@@ -184,7 +224,9 @@ local function resize()
  -- Stats content extends to y=102; frame height matches its actual content.
  stats.Size=UDim2.fromOffset(320,102)
  stats.Position=UDim2.new(0,margin,1,-margin)
- hot.Size=UDim2.fromOffset(330,62)
+ hot.Size=UDim2.fromOffset(392,62)
+ bagPanelScale.Scale=s
+ bagPanel.Position=UDim2.new(.5,0,1,-margin-72*s)
  hot.Position=UDim2.new(0.5,0,1,-margin)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -396,7 +438,8 @@ local function refreshMeditationUi()
  if meditating then closeAltar() end
  hot.Visible=not meditating
  drop.Visible=not meditating and selectedTool~=nil
- pageButton.Visible=not meditating and hotbarTotal>5
+ if meditating then backpackOpen=false end
+ bagPanel.Visible=backpackOpen and not meditating
  altarPanel.Visible=altarPanel.Visible and not meditating
 end
 player:GetAttributeChangedSignal("Meditating"):Connect(refreshMeditationUi)
