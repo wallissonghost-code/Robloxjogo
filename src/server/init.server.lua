@@ -220,6 +220,63 @@ local function altarInteraction(model,center,top,width,depth)
  end)
  Players.PlayerRemoving:Connect(stop)
 end
+
+local inspector=Instance.new("RemoteEvent")
+inspector.Name="AuraAssetInspector"
+inspector.Parent=ReplicatedStorage
+local inspectionModels={}
+local function isAdmin(player)
+ return game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId
+end
+local function indexModel(model)
+ local entries={}
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("BasePart") and obj.Name~="MeditationSurface" then table.insert(entries,obj) end
+ end
+ table.sort(entries,function(a,b)
+  local function path(obj)
+   local names={}
+   while obj and obj~=model do table.insert(names,1,obj.Name); obj=obj.Parent end
+   return table.concat(names,"/")
+  end
+  local ap,bp=path(a),path(b)
+  if ap==bp then
+   local aa,bb=a.Position,b.Position
+   if aa.X~=bb.X then return aa.X<bb.X end
+   if aa.Y~=bb.Y then return aa.Y<bb.Y end
+   return aa.Z<bb.Z
+  end
+  return ap<bp
+ end)
+ return entries
+end
+local function registerInspection(model)
+ inspectionModels[model.Name]=model
+ local entries=indexModel(model)
+ for i,part in ipairs(entries) do part:SetAttribute("InspectIndex",i) end
+ local root=Instance.new("Part")
+ root.Name="InspectorTrigger"; root.Anchored=true; root.Transparency=1; root.CanCollide=false; root.CanQuery=false
+ root.Size=Vector3.new(4,4,4)
+ local box,size=model:GetBoundingBox()
+ root.Position=Vector3.new(box.Position.X,math.max(2,box.Position.Y-size.Y/2+2),box.Position.Z+math.min(5,size.Z/2+2))
+ root.Parent=model
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.Name="InspectPrompt"; prompt.ActionText="Inspecionar"; prompt.ObjectText=model.Name
+ prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=root
+ prompt.Triggered:Connect(function(p)
+  if not isAdmin(p) then return end
+  inspector:FireClient(p,model.Name,#entries)
+ end)
+end
+inspector.OnServerEvent:Connect(function(p,action,name)
+ if action~="open" or not isAdmin(p) then return end
+ local model=inspectionModels[name]
+ if not model or not model.Parent then return end
+ local char=p.Character; local hrp=char and char:FindFirstChild("HumanoidRootPart")
+ if not hrp or (hrp.Position-model:GetPivot().Position).Magnitude>70 then return end
+ inspector:FireClient(p,name,#indexModel(model))
+end)
+
 local exhibits={{14934252653,"Capa"},{76722373571113,"Altar 1"},{98026298493274,"Altar 2"},{14672893210,"Dragão esqueleto"}}
 local gallery=Instance.new("Folder"); gallery.Name="AssetGallery"; gallery.Parent=workspace
 for i,entry in ipairs(exhibits) do
@@ -244,6 +301,7 @@ for i,entry in ipairs(exhibits) do
   local target=Vector3.new(x,bounds.Y/2+.02,-38)
   model:PivotTo(model:GetPivot()+target-box.Position)
   model.Parent=gallery
+  registerInspection(model)
   spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
   for _,part in ipairs(model:GetDescendants()) do
    if part:IsA("BasePart") then part.CanCollide=true; part.CanQuery=true end
