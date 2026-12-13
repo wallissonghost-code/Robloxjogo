@@ -289,12 +289,21 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
  platform.CanCollide=true; platform.Parent=model
  local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar"; prompt.ObjectText=model.Name
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
- if owner then prompt.Enabled=false end
- local occupant
  if owner then
-  local modifyPrompt=Instance.new("ProximityPrompt")
+  prompt.KeyboardKeyCode=Enum.KeyCode.E
+  prompt.Exclusivity=Enum.ProximityPromptExclusivity.AlwaysShow
+ end
+ local occupant
+ local modifyPrompt
+ if owner then
+  modifyPrompt=Instance.new("ProximityPrompt")
   modifyPrompt.Name="ModifyAltarPrompt"; modifyPrompt.ActionText="Modificar"; modifyPrompt.ObjectText=model.Name
-  modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false; modifyPrompt.Enabled=false; modifyPrompt.Parent=platform
+  modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false
+  modifyPrompt.KeyboardKeyCode=Enum.KeyCode.F
+  modifyPrompt.Exclusivity=Enum.ProximityPromptExclusivity.AlwaysShow
+  local attachment=Instance.new("Attachment")
+  attachment.Name="ModifyPromptAttachment"; attachment.Position=Vector3.new(3,0,0); attachment.Parent=platform
+  modifyPrompt.Parent=attachment
   modifyPrompt.Triggered:Connect(function(p)
    if p~=owner or meditating[p] or (p.Character and p.Character:FindFirstChild("HumanoidRootPart") and (p.Character.HumanoidRootPart.Position-platform.Position).Magnitude>14) then return end
    if modifyCallback then modifyCallback(p,model,platform) end
@@ -302,7 +311,7 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
  end
  local function stop(p)
   local state=meditating[p]; if not state or state.platform~=platform then return end
-  meditating[p]=nil; occupant=nil; prompt.Enabled=true; p:SetAttribute("Meditating",false)
+  meditating[p]=nil; occupant=nil; prompt.Enabled=true; if modifyPrompt then modifyPrompt.Enabled=true end; p:SetAttribute("Meditating",false)
   activeAltar[p]=nil
   if state.root.Parent then state.root.Anchored=state.anchored end
   if state.hum.Parent then state.hum.AutoRotate=state.rotate; state.hum.Sit=false end
@@ -317,7 +326,7 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
   if not root or not hum or hum.Health<=0 or (root.Position-platform.Position).Magnitude>14 then return end
   occupant=p
   local state={platform=platform,root=root,hum=hum,anchored=root.Anchored,rotate=hum.AutoRotate}
-  meditating[p]=state; state.stop=stop; prompt.Enabled=false; p:SetAttribute("Meditating",true)
+  meditating[p]=state; state.stop=stop; prompt.Enabled=false; if modifyPrompt then modifyPrompt.Enabled=false end; p:SetAttribute("Meditating",true)
   if owner then
    local id=model:GetAttribute("AltarId")
    local data=ownedAltars[p] and ownedAltars[p][id]
