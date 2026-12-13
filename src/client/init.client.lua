@@ -49,7 +49,8 @@ local energy=bar(80,Color3.fromRGB(0,195,255),"Energia 100 / 100")
 local title=make("Frame",gui,{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-12,0,12),Size=UDim2.fromOffset(210,40),BackgroundColor3=Color3.fromRGB(8,32,62),BackgroundTransparency=0.15,BorderSizePixel=0})
 round(title,8)
 label(title,"Expanda Sua Aura",17,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
-local coords=label(title,"X: 0 | Y: 0 | Z: 0",12,UDim2.fromOffset(0,38),UDim2.fromOffset(210,20))
+local coords=label(title,"X: 0 | Y: 0 | Z: 0",18,UDim2.fromOffset(0,40),UDim2.fromOffset(210,26))
+coords.BackgroundTransparency=.15; coords.BackgroundColor3=Color3.fromRGB(8,32,62); round(coords,5)
 local hot=make("Frame",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-10),Size=UDim2.fromOffset(330,64),BackgroundTransparency=1})
 make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center})
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
@@ -64,7 +65,7 @@ for i=1,5 do
  local number=label(button,tostring(i),14,UDim2.fromOffset(5,2),UDim2.fromOffset(20,18))
  number.TextXAlignment=Enum.TextXAlignment.Left
  local stroke=make("UIStroke",button,{Color=Color3.fromRGB(130,215,255),Thickness=2,Enabled=false})
- local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(10,15),Size=UDim2.fromOffset(42,42),Image="rbxthumb://type=Asset&id=9742857002&w=150&h=150",Visible=false})
+ local image=make("ImageLabel",button,{BackgroundTransparency=1,Position=UDim2.fromOffset(4,10),Size=UDim2.fromOffset(54,50),Image="rbxthumb://type=Asset&id=9742857002&w=150&h=150",Visible=false})
  slots[i]={stroke=stroke,image=image}
  button.Activated:Connect(function() selectSlot(i) end)
 end
@@ -115,7 +116,7 @@ local function resize()
  drop.Position=UDim2.new(0.5,0,1,-margin-66*s)
  titleScale.Scale=math.min(1,math.max(0.4,math.min(w/650,h/650)))
  mapScale.Scale=titleScale.Scale
- map.Position=UDim2.new(1,-12,0,12+64*titleScale.Scale)
+ map.Position=UDim2.new(1,-12,0,12+72*titleScale.Scale)
  bannerScale.Scale=math.min(1,w/500,h/400)
  -- Stats content extends to y=102; frame height matches its actual content.
  stats.Size=UDim2.fromOffset(320,102)
