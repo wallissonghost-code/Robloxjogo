@@ -174,3 +174,17 @@ task.spawn(function()
   task.wait(.25)
  end
 end)
+
+local meditationRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraMeditation",15)
+local lastExit=0
+local function exitMeditation()
+ if not meditationRemote or not player:GetAttribute("Meditating") then return end
+ local t=os.clock()
+ if t-lastExit<.25 then return end
+ lastExit=t
+ meditationRemote:FireServer("exit")
+end
+UIS.JumpRequest:Connect(exitMeditation)
+UIS.InputBegan:Connect(function(input,processed)
+ if not processed and (input.KeyCode==Enum.KeyCode.Space or input.KeyCode==Enum.KeyCode.ButtonA) then exitMeditation() end
+end)
