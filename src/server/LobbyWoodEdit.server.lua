@@ -38,10 +38,41 @@ local function safePart(player, id)
         return part
     end
 end
+local hidden = {}
+local function originals()
+ local stall=workspace:FindFirstChild(ASSET)
+ local parts={}
+ if stall then
+  for _,p in ipairs(stall:GetDescendants()) do
+   if isWood(p) then table.insert(parts,p) end
+  end
+ end
+ table.sort(parts,function(a,b)
+  if a.Name~=b.Name then return a.Name<b.Name end
+  if a.Position.X~=b.Position.X then return a.Position.X<b.Position.X end
+  if a.Position.Y~=b.Position.Y then return a.Position.Y<b.Position.Y end
+  return a.Position.Z<b.Position.Z
+ end)
+ return parts
+end
 local serial = 0
 remote.OnServerInvoke = function(player, action, id, data)
     if not permitted(player) then return {error="Editor reservado ao criador."} end
     if action == "ping" then return {ok=true} end
+    if action == "list" then
+        local entries={}
+        for i,p in ipairs(originals()) do entries[i]={part=p,visible=not hidden[p]} end
+        return {entries=entries}
+    end
+    if action == "visibility" then
+        local part=id
+        if typeof(part)~="Instance" or not isOriginal(part) then return {error="Peca invalida."} end
+        hidden[part]=not hidden[part]
+        part.Transparency=hidden[part] and 1 or 0
+        part.CanCollide=not hidden[part]
+        part.CanQuery=not hidden[part]
+        return {visible=not hidden[part]}
+    end
     if action == "copy" then
         local original = id
         if typeof(original) ~= "Instance" or not isOriginal(original) then
@@ -70,6 +101,13 @@ remote.OnServerInvoke = function(player, action, id, data)
         copies[id] = nil
         return {deleted=true}
     elseif action == "get" then
+        return {part=describe(part)}
+    elseif action == "place" then
+        if typeof(data)~="Vector3" then return {error="Local invalido."} end
+        if math.abs(data.X)>250 or math.abs(data.Y)>150 or math.abs(data.Z)>250 then return {error="Fora da area."} end
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root or (root.Position-data).Magnitude>110 then return {error="Local muito distante."} end
+        part.CFrame=part.CFrame + (data-part.Position)
         return {part=describe(part)}
     elseif action == "move" then
         if typeof(data) ~= "Vector3" or data.Magnitude > 5 or data.Magnitude < 0.001 then
