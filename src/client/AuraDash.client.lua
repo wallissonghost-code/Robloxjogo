@@ -18,6 +18,7 @@ local holding=false
 local pending=false
 local drag=Vector2.zero
 local touchInput=nil
+local activeTouchId=nil
 local preview=Instance.new("Folder")
 preview.Name="LocalDashTrajectory";preview.Parent=workspace.CurrentCamera
 local dots={}
@@ -38,8 +39,8 @@ local screen=Instance.new("ScreenGui")
 screen.Name="AuraDashControls";screen.ResetOnSpawn=false
 screen.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets;screen.Parent=player:WaitForChild("PlayerGui")
 local button=Instance.new("TextButton")
-button.Name="Dash";button.AnchorPoint=Vector2.new(1,1)
-button.Position=UDim2.new(1,-24,1,-142);button.Size=UDim2.fromOffset(82,82)
+button.Name="DirectionalDash360";button.AnchorPoint=Vector2.new(1,1)
+button.Position=UDim2.new(1,-24,1,-142);button.Size=UDim2.fromOffset(94,94)
 button.BackgroundColor3=Color3.fromRGB(17,43,66);button.BackgroundTransparency=.12
 button.BorderSizePixel=0;button.Text="";button.Visible=UIS.TouchEnabled;button.Parent=screen
 local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(1,0);corner.Parent=button
@@ -51,7 +52,7 @@ knob.BorderSizePixel=0;knob.Parent=button
 local kc=Instance.new("UICorner");kc.CornerRadius=UDim.new(1,0);kc.Parent=knob
 local dashText=Instance.new("TextLabel")
 dashText.BackgroundTransparency=1;dashText.Size=UDim2.fromScale(1,1)
-dashText.Text="DASH";dashText.Font=Enum.Font.GothamBold;dashText.TextSize=11
+dashText.Text="360°";dashText.Font=Enum.Font.GothamBold;dashText.TextSize=11
 dashText.TextColor3=Color3.fromRGB(235,249,255);dashText.Parent=knob
 local cooldownLabel=Instance.new("TextLabel")
 cooldownLabel.BackgroundTransparency=1;cooldownLabel.Size=UDim2.fromScale(1,1)
@@ -130,7 +131,10 @@ local function execute()
  hide()
  task.spawn(function()
   local ok,success=pcall(function() return remote:InvokeServer(dir) end)
-  if not ok or not success then nextReady=workspace:GetServerTimeNow() end
+  if not ok or not success then
+   warn("[AuraDash] Server rejected dash:",success)
+   nextReady=workspace:GetServerTimeNow()
+  end
   pending=false
  end)
 end
@@ -151,14 +155,16 @@ local function updateDrag(position)
 end
 button.InputBegan:Connect(function(input)
  if input.UserInputType==Enum.UserInputType.Touch then
-  if not touchInput then touchInput=input;start();updateDrag(input.Position) end
+  if not touchInput and eligible() then touchInput=input;activeTouchId=input;start();updateDrag(input.Position) end
  elseif input.UserInputType==Enum.UserInputType.MouseButton1 then start() end
 end)
 UIS.InputChanged:Connect(function(input)
- if holding and touchInput==input then updateDrag(input.Position) end
+ if holding and touchInput and input.UserInputType==Enum.UserInputType.Touch then
+  if input==touchInput then updateDrag(input.Position) end
+ end
 end)
 UIS.InputEnded:Connect(function(input)
- if touchInput==input then touchInput=nil;finish()
+ if touchInput==input then finish();touchInput=nil;activeTouchId=nil
  elseif input.UserInputType==Enum.UserInputType.MouseButton1 and holding then finish()
  elseif input.KeyCode==Enum.KeyCode.Q then finish() end
 end)
@@ -183,7 +189,7 @@ RunService.RenderStepped:Connect(function()
  endpoint.Transparency=dist>=3 and .1 or 1
  if dist>=3 then endpoint.Position=origin+dir*dist-Vector3.new(0,2.1,0) end
 end)
-player.CharacterAdded:Connect(function() holding=false;touchInput=nil;drag=Vector2.zero;hide() end)
+player.CharacterAdded:Connect(function() holding=false;touchInput=nil;activeTouchId=nil;drag=Vector2.zero;hide() end)
 
 -- Procedural high-speed sprint while dashing (R6 and R15); restores default Animate afterwards.
 local joints={}
