@@ -13,13 +13,13 @@ local airUsed={}
 local function grounded(hum)
  return hum.FloorMaterial~=Enum.Material.Air
 end
-local function allowedDistance(char,root,dir,maxDistance)
+local function allowedDistance(char,root,dir,maxDistance,margin)
  local params=RaycastParams.new()
  params.FilterType=Enum.RaycastFilterType.Exclude
  params.FilterDescendantsInstances={char}
  params.IgnoreWater=false
  local hit=workspace:Blockcast(CFrame.new(root.Position),Vector3.new(2.8,4,2.8),dir*maxDistance,params)
- return math.max(0,math.min(maxDistance,hit and hit.Distance-.6 or maxDistance))
+ return math.max(0,math.min(maxDistance,hit and hit.Distance-(margin or 0) or maxDistance))
 end
 local function normalizeDirection(value,root,hum)
  if typeof(value)~="Vector3" or value.X~=value.X or value.Y~=value.Y or value.Z~=value.Z or value.Magnitude<.5 or value.Magnitude>1.5 then return nil end
@@ -58,7 +58,7 @@ remote.OnServerInvoke=function(p,requested)
  elseif dir.Y<-.5 then distance=35
  elseif horizontal:Dot(forward)>.8 then distance=45
  else distance=30 end
- local available=allowedDistance(char,root,dir,distance)
+ local available=allowedDistance(char,root,dir,distance,.6)
  if available<3 then return false end
  last[p]=now;busy[p]=true
  if not onGround then airUsed[p]=(airUsed[p] or 0)+1 end
@@ -83,7 +83,7 @@ remote.OnServerInvoke=function(p,requested)
   local eased=progress*progress*(3-2*progress)
   local target=available*eased
   local step=math.max(0,target-traveled)
-  local safe=allowedDistance(char,root,dir,math.max(step,.01))
+  local safe=allowedDistance(char,root,dir,math.max(step,.01),0)
   step=math.min(step,safe)
   if step>.001 then
    root.CFrame=root.CFrame+dir*step
