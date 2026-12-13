@@ -118,11 +118,12 @@ local function drawBackpack()
  end
  bagHeader.Text="MOCHILA  ·  "..tostring(#backpackTools).." itens"
 end
-bagButton.Activated:Connect(function()
+local function toggleBackpack()
  backpackOpen=not backpackOpen
  bagPanel.Visible=backpackOpen and not player:GetAttribute("Meditating")
  if backpackOpen then drawBackpack() end
-end)
+end
+bagButton.Activated:Connect(toggleBackpack)
 local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-80),Size=UDim2.fromOffset(90,30),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=14,Text="Soltar",Visible=false})
 round(drop,6)
 local dropScale=make("UIScale",drop,{Scale=1})
@@ -192,7 +193,7 @@ local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Fo
 UIS.InputBegan:Connect(function(input,processed)
  if processed then return end
  if input.KeyCode==Enum.KeyCode.G and drop.Visible then dropSelected(); return end
- if input.KeyCode==Enum.KeyCode.Six then bagButton:Activate(); return end
+ if input.KeyCode==Enum.KeyCode.Six then toggleBackpack(); return end
  for i,key in ipairs(keys) do if input.KeyCode==key then selectSlot(i) break end end
 end)
 local statScale=make("UIScale",stats,{Scale=1})
