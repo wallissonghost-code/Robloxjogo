@@ -78,6 +78,7 @@ for i=1,5 do
  slots[i]={stroke=stroke,image=image,name=name}
  button.Activated:Connect(function() selectSlot(i) end)
 end
+local refreshInventory
 local pageButton=make("TextButton",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-150),Size=UDim2.fromOffset(105,27),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=12,Text="Itens 1/1",Visible=false})
 round(pageButton,5)
 pageButton.Activated:Connect(function()
@@ -88,7 +89,7 @@ local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.
 round(drop,6)
 local dropScale=make("UIScale",drop,{Scale=1})
 local selectedTool
-local function refreshInventory()
+refreshInventory=function()
  local bag=player:FindFirstChildOfClass("Backpack")
  local char=player.Character
  local found={}
