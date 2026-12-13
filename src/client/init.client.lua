@@ -74,12 +74,14 @@ local dropScale=make("UIScale",drop,{Scale=1})
 local function refreshInventory()
  local owned=player:GetAttribute("SakuraOwned")==true
  local equipped=owned and player:GetAttribute("SakuraEquipped")==true
+ slots[1].image.Image=player:GetAttribute("ItemTexture") or "rbxthumb://type=Asset&id=9742857002&w=150&h=150"
  slots[1].image.Visible=owned
  slots[1].stroke.Enabled=owned
  slots[1].stroke.Color=equipped and Color3.fromRGB(130,215,255) or Color3.fromRGB(235,170,65)
  drop.Visible=equipped
 end
 drop.Activated:Connect(function() if remote then remote:FireServer("drop",1) end end)
+player:GetAttributeChangedSignal("ItemTexture"):Connect(refreshInventory)
 player:GetAttributeChangedSignal("SakuraOwned"):Connect(refreshInventory)
 player:GetAttributeChangedSignal("SakuraEquipped"):Connect(refreshInventory)
 refreshInventory()
