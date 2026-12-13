@@ -24,4 +24,27 @@ function Config.Altar.GetBonusPercent(slots)
  end
  return math.min(Config.Altar.MaxBonusPercent,sum)
 end
+Config.Progression = {
+ MaxHealth = 300,
+ MaxEnergy = 200,
+ HealthPerLevel = 2,
+ EnergyPerLevel = 1,
+ EnergyRegenOutOfCombat = 3,
+ EnergyRegenInCombat = 1,
+ CombatDuration = 8,
+ MeditationEnergyRegen = 5,
+ AbilityCosts = {Basic=0, Heavy=8, Dodge=5, Simple=15, Special=30, Ultimate=60},
+}
+function Config.Progression.RequiredAura(level)
+ if level<=1 then return 100 end
+ if level==2 then return 250 end
+ if level==3 then return 500 end
+ return math.floor(1000 * 2^(math.min(level-4,20)))
+end
+function Config.Progression.HealthForLevel(level)
+ return math.min(Config.Progression.MaxHealth,100+math.max(0,level-1)*Config.Progression.HealthPerLevel)
+end
+function Config.Progression.EnergyForLevel(level)
+ return math.min(Config.Progression.MaxEnergy,100+math.max(0,level-1)*Config.Progression.EnergyPerLevel)
+end
 return Config
