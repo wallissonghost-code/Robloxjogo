@@ -53,6 +53,21 @@ local undo=btn(controls,"DESFAZER",UDim2.fromOffset(216,0),UDim2.fromOffset(103,
 local snap=btn(controls,"ENCAIXE: ON",UDim2.fromOffset(0,34),UDim2.fromOffset(103,29))
 local step=btn(controls,"AJUSTE 0.5",UDim2.fromOffset(108,34),UDim2.fromOffset(103,29))
 local export=btn(controls,"EXPORTAR",UDim2.fromOffset(216,34),UDim2.fromOffset(103,29))
+-- Small, translucent nudge pad. World axes remain predictable for exporting.
+local nudge=make("Frame",gui,{
+ AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-8,.5,0),
+ Size=UDim2.fromOffset(108,114),BackgroundTransparency=1,Visible=false})
+local nudgeSpecs={
+ {"X-",0,0,Vector3.new(-1,0,0)},{"X+",56,0,Vector3.new(1,0,0)},
+ {"Y-",0,39,Vector3.new(0,-1,0)},{"Y+",56,39,Vector3.new(0,1,0)},
+ {"Z-",0,78,Vector3.new(0,0,-1)},{"Z+",56,78,Vector3.new(0,0,1)}
+}
+local nudgeButtons={}
+for _,spec in ipairs(nudgeSpecs) do
+ local b=btn(nudge,spec[1],UDim2.fromOffset(spec[2],spec[3]),UDim2.fromOffset(51,34))
+ b.BackgroundTransparency=.65
+ table.insert(nudgeButtons,{button=b,vector=spec[4]})
+end
 local exportBox=make("Frame",gui,{
  AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.48),
  Size=UDim2.new(.85,0,0,135),BackgroundColor3=Color3.fromRGB(15,29,44),
@@ -171,7 +186,7 @@ local function aim(screen)
 end
 local function setEnabled(value)
  enabled=value
- panel.Visible=value;controls.Visible=value
+ panel.Visible=value;controls.Visible=value;nudge.Visible=value
  toggle.Text=value and "FECHAR" or "CONSTRUIR"
  if not value then removeGhost();selected=nil;currentPos=nil
  else populate() end
@@ -190,6 +205,13 @@ snap.Activated:Connect(function()
  snap.Text=snapOn and "ENCAIXE: ON" or "ENCAIXE: OFF"
  if lastScreen then aim(lastScreen) end
 end)
+for _,entry in ipairs(nudgeButtons) do
+ entry.button.Activated:Connect(function()
+  if not selected then return end
+  offset+=entry.vector*increment
+  if lastScreen then aim(lastScreen) end
+ end)
+end
 step.Activated:Connect(function()
  increment=increment==.5 and .1 or (increment==.1 and 1 or .5)
  step.Text="AJUSTE "..tostring(increment)
