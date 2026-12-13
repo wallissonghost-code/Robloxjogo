@@ -1,165 +1,172 @@
--- Temporary numbered, touch-friendly stall construction editor.
+-- Creator-only minimal wood selection. Copied pieces use Roblox's native hotbar.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local RS=game:GetService("ReplicatedStorage")
+local RunService=game:GetService("RunService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("LobbyWoodEdit")
 local gui=Instance.new("ScreenGui")
-gui.Name="LobbyWoodEditor"
-gui.ResetOnSpawn=false
+gui.Name="LobbyWoodEditor";gui.ResetOnSpawn=false
 gui.Parent=player:WaitForChild("PlayerGui")
-local function ui(kind,parent,props)
- local o=Instance.new(kind)
+local function make(class,parent,props)
+ local o=Instance.new(class)
  for k,v in pairs(props) do o[k]=v end
  o.Parent=parent
  return o
 end
-local function btn(parent,text,size,pos)
- local b=ui("TextButton",parent,{Text=text,Size=size,Position=pos,BackgroundColor3=Color3.fromRGB(37,63,88),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=12})
- ui("UICorner",b,{CornerRadius=UDim.new(0,7)})
+local function button(parent,label,pos,size)
+ local b=make("TextButton",parent,{Text=label,Position=pos,Size=size,
+  BackgroundColor3=Color3.fromRGB(31,57,81),TextColor3=Color3.new(1,1,1),
+  Font=Enum.Font.GothamBold,TextSize=12})
+ make("UICorner",b,{CornerRadius=UDim.new(0,7)})
  return b
 end
-local toggle=btn(gui,"EDITAR",UDim2.fromOffset(78,28),UDim2.new(.5,-39,0,5))
-local bar=ui("Frame",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,37),Size=UDim2.new(.8,0,0,84),BackgroundColor3=Color3.fromRGB(19,30,43),Visible=false})
-ui("UISizeConstraint",bar,{MaxSize=Vector2.new(620,84)})
-ui("UICorner",bar,{CornerRadius=UDim.new(0,8)})
-local status=ui("TextLabel",bar,{Size=UDim2.new(1,-8,0,17),Position=UDim2.fromOffset(4,2),Text="Selecione um numero. Copie ou oculte.",BackgroundTransparency=1,TextColor3=Color3.fromRGB(225,234,244),TextSize=11,Font=Enum.Font.Gotham,TextTruncate=Enum.TextTruncate.AtEnd})
-local scroll=ui("ScrollingFrame",bar,{Position=UDim2.fromOffset(4,20),Size=UDim2.new(1,-8,0,28),BackgroundTransparency=1,ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.X,CanvasSize=UDim2.fromOffset(0,0)})
-local layout=ui("UIListLayout",scroll,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder})
-local actions=ui("Frame",bar,{Position=UDim2.fromOffset(4,52),Size=UDim2.new(1,-8,0,28),BackgroundTransparency=1})
-local function action(text,index,count)
- return btn(actions,text,UDim2.new(1/count,-4,1,0),UDim2.new((index-1)/count,2,0,0))
-end
-local copy=action("COPIAR",1,6)
-local show=action("TIRAR",2,6)
-local build=action("COLOCAR",3,6)
-local rotate=action("GIRAR",4,6)
-local remove=action("EXCLUIR",5,6)
-local fine=action("MOVER",6,6)
-local editing=false
-local placing=false
-local selectedOriginal=nil
-local selectedId=nil
+local toggle=button(gui,"EDITAR",UDim2.new(.5,-38,0,5),UDim2.fromOffset(76,28))
+local panel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,37),
+ Size=UDim2.new(.75,0,0,70),BackgroundColor3=Color3.fromRGB(19,29,42),Visible=false})
+make("UISizeConstraint",panel,{MaxSize=Vector2.new(500,70)})
+make("UICorner",panel,{CornerRadius=UDim.new(0,8)})
+local status=make("TextLabel",panel,{Position=UDim2.fromOffset(5,3),Size=UDim2.new(1,-10,0,18),
+ Text="Chegue perto e toque na madeira.",TextColor3=Color3.new(1,1,1),
+ TextTruncate=Enum.TextTruncate.AtEnd,TextSize=11,Font=Enum.Font.Gotham,BackgroundTransparency=1})
+local copy=button(panel,"COPIAR",UDim2.new(0,5,0,25),UDim2.new(.5,-8,0,38))
+local hide=button(panel,"TIRAR",UDim2.new(.5,3,0,25),UDim2.new(.5,-8,0,38))
+local selected=nil
 local entries={}
-local numbered={}
-local step=1
-local function call(action,id,value)
- local ok,result=pcall(function() return remote:InvokeServer(action,id,value) end)
+local editing=false
+local highlight=make("Highlight",workspace.CurrentCamera,{Name="WoodSelection",FillColor=Color3.fromRGB(38,185,255),
+ OutlineColor=Color3.fromRGB(255,255,255),FillTransparency=.72,OutlineTransparency=0,Enabled=false,
+ DepthMode=Enum.HighlightDepthMode.AlwaysOnTop})
+local function invoke(action,id,data)
+ local ok,result=pcall(function() return remote:InvokeServer(action,id,data) end)
  if not ok then status.Text="Erro de conexao";return nil end
  if result and result.error then status.Text=result.error end
  return result
 end
-local function describe(data)
- if data and data.part then
-  selectedId=data.part.id
-  status.Text=string.format("Copia #%d: X %.1f Y %.1f Z %.1f | Giro %.0f",data.part.id,data.part.x,data.part.y,data.part.z,data.part.ry)
- end
-end
-local function clearNumbers()
- for _,g in ipairs(numbered) do g:Destroy() end
- table.clear(numbered)
-end
 local function refresh()
- clearNumbers()
- for _,child in ipairs(scroll:GetChildren()) do
-  if child:IsA("TextButton") then child:Destroy() end
+ local r=invoke("list")
+ if r and r.entries then entries=r.entries end
+end
+local function selectPart(part)
+ if not part or not part:IsA("BasePart") then return end
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not root or (root.Position-part.Position).Magnitude>25 then
+  status.Text="Aproxime-se da madeira.";return
  end
- local result=call("list")
- if not result or not result.entries then return end
- entries=result.entries
  for i,entry in ipairs(entries) do
-  local b=btn(scroll,tostring(i),UDim2.fromOffset(29,24),UDim2.fromOffset(0,0))
-  b.LayoutOrder=i
-  b.BackgroundColor3=entry.visible and Color3.fromRGB(48,88,119) or Color3.fromRGB(94,53,54)
-  b.Activated:Connect(function()
-   selectedOriginal=entry.part
-   selectedId=nil
-   placing=false
-   status.Text="Madeira #"..i..(entry.visible and " selecionada" or " oculta").." | COPIAR ou TIRAR"
-  end)
-  if entry.visible and entry.part and entry.part:IsA("BasePart") then
-   local tag=ui("BillboardGui",gui,{Adornee=entry.part,Size=UDim2.fromOffset(28,28),AlwaysOnTop=true,StudsOffsetWorldSpace=Vector3.new(0,entry.part.Size.Y*.5+.6,0)})
-   local label=ui("TextLabel",tag,{Size=UDim2.fromScale(1,1),Text=tostring(i),BackgroundColor3=Color3.fromRGB(24,58,83),TextColor3=Color3.new(1,1,1),TextSize=14,Font=Enum.Font.GothamBold})
-   ui("UICorner",label,{CornerRadius=UDim.new(1,0)})
-   table.insert(numbered,tag)
+  if entry.part==part and entry.visible then
+   selected=part
+   highlight.Adornee=part;highlight.Enabled=true
+   status.Text="SELECIONADO: Madeira #"..i.." | "..part.Name
+   copy.BackgroundColor3=Color3.fromRGB(20,107,136)
+   return
   end
  end
- scroll.CanvasSize=UDim2.fromOffset(#entries*33,0)
+ status.Text="Toque numa madeira da barraca."
 end
 toggle.Activated:Connect(function()
  editing=not editing
- placing=false
- bar.Visible=editing
+ panel.Visible=editing
  toggle.Text=editing and "FECHAR" or "EDITAR"
- if editing then refresh() else clearNumbers() end
+ if editing then refresh() else selected=nil;highlight.Enabled=false end
 end)
 copy.Activated:Connect(function()
- if not selectedOriginal then status.Text="Escolha um numero primeiro";return end
- describe(call("copy",selectedOriginal))
-end)
-show.Activated:Connect(function()
- if not selectedOriginal then status.Text="Escolha um numero primeiro";return end
- local result=call("visibility",selectedOriginal)
- if result and result.visible~=nil then
-  status.Text=result.visible and "Madeira restaurada" or "Madeira escondida"
-  refresh()
+ if not selected then status.Text="Toque numa madeira primeiro.";return end
+ local result=invoke("copy",selected)
+ if result and result.tool then
+  status.Text="Copiada! Equipe MADEIRA na hotbar para colocar."
+  panel.Visible=false;editing=false;toggle.Text="EDITAR"
+  highlight.Enabled=false
  end
 end)
-build.Activated:Connect(function()
- if not selectedId then status.Text="COPIAR primeiro";return end
- placing=true
- status.Text="Toque no CHAO ou na barraca para colocar a copia"
+hide.Activated:Connect(function()
+ if not selected then status.Text="Toque numa madeira primeiro.";return end
+ local result=invoke("visibility",selected)
+ if result and result.visible~=nil then
+  status.Text=result.visible and "Madeira restaurada." or "Madeira retirada."
+  selected=nil;highlight.Enabled=false;refresh()
+ end
 end)
-rotate.Activated:Connect(function()
- if not selectedId then return end
- describe(call("rotate",selectedId,15))
-end)
-remove.Activated:Connect(function()
- if not selectedId then return end
- local result=call("delete",selectedId)
- if result and result.deleted then selectedId=nil;placing=false;status.Text="Copia excluida" end
-end)
-fine.Activated:Connect(function()
- if not selectedId then status.Text="Copie uma madeira primeiro";return end
- -- Small upward correction; subsequent placement is done by touching the world.
- describe(call("move",selectedId,Vector3.new(0,.5,0)))
-end)
-local function rayAt(pos,includeCopies)
+local function worldRay(screenPos)
  local camera=workspace.CurrentCamera
  if not camera then return nil end
- local ray=camera:ViewportPointToRay(pos.X,pos.Y)
+ local ray=camera:ViewportPointToRay(screenPos.X,screenPos.Y)
  local params=RaycastParams.new()
  params.FilterType=Enum.RaycastFilterType.Exclude
  local ignore={}
  if player.Character then table.insert(ignore,player.Character) end
- local copies=workspace:FindFirstChild("LobbyWoodCopies")
- if copies then table.insert(ignore,copies) end
  params.FilterDescendantsInstances=ignore
- return workspace:Raycast(ray.Origin,ray.Direction*300,params)
+ return workspace:Raycast(ray.Origin,ray.Direction*150,params)
 end
 UIS.InputEnded:Connect(function(input,processed)
  if not editing or processed then return end
  if input.UserInputType~=Enum.UserInputType.Touch and input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
- local hit=rayAt(input.Position)
- if not hit then return end
- if placing and selectedId then
-  local result=call("place",selectedId,hit.Position)
-  if result and result.part then
-   describe(result)
-   placing=false
-  end
-  return
- end
- for i,entry in ipairs(entries) do
-  if entry.part==hit.Instance then
-   selectedOriginal=entry.part
-   selectedId=nil
-   status.Text="Madeira #"..i.." selecionada | COPIAR ou TIRAR"
-   return
-  end
- end
+ local hit=worldRay(input.Position)
+ if hit then selectPart(hit.Instance) end
 end)
+-- Native Tool.Activated supports both the mobile tool button and mouse click.
+local wired={}
+local toolStatus=make("TextLabel",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,112),
+ Size=UDim2.fromOffset(290,24),Text="",Visible=false,BackgroundColor3=Color3.fromRGB(19,29,42),
+ TextColor3=Color3.new(1,1,1),TextSize=11,Font=Enum.Font.GothamBold})
+make("UICorner",toolStatus,{CornerRadius=UDim.new(0,6)})
+local controls=make("Frame",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,140),
+ Size=UDim2.fromOffset(290,30),BackgroundTransparency=1,Visible=false})
+local rotate=button(controls,"GIRAR",UDim2.fromScale(0,0),UDim2.new(.33,-3,1,0))
+local move=button(controls,"SUBIR",UDim2.fromScale(.33,0),UDim2.new(.33,-3,1,0))
+local remove=button(controls,"EXCLUIR",UDim2.fromScale(.66,0),UDim2.new(.34,-3,1,0))
+local equipped=nil
+local mouse=player:GetMouse()
+local function setEquipped(tool)
+ equipped=tool
+ controls.Visible=tool~=nil
+ toolStatus.Visible=tool~=nil
+ toolStatus.Text=tool and "Toque no mapa para colocar a madeira" or ""
+end
+rotate.Activated:Connect(function()
+ local r=invoke("rotateTool")
+ if r and r.part then toolStatus.Text=string.format("Giro: X %.1f Y %.1f Z %.1f",r.part.x,r.part.y,r.part.z) end
+end)
+move.Activated:Connect(function()
+ local r=invoke("moveLast",nil,Vector3.new(0,.5,0))
+ if r and r.part then toolStatus.Text="Madeira elevada 0,5 stud" end
+end)
+remove.Activated:Connect(function()
+ local r=invoke("deleteLast")
+ if r and r.deleted then toolStatus.Text="Ultima madeira excluida" end
+end)
+local function wireTool(tool)
+ if not tool:IsA("Tool") or not tool:GetAttribute("LobbyWoodTool") or wired[tool] then return end
+ wired[tool]=true
+ tool.Equipped:Connect(function() setEquipped(tool) end)
+ tool.Unequipped:Connect(function() if equipped==tool then setEquipped(nil) end end)
+ tool.Activated:Connect(function()
+  if equipped~=tool then return end
+  local camera=workspace.CurrentCamera
+  if not camera then return end
+  local hit=worldRay(UIS:GetMouseLocation())
+  -- Mouse.Hit is also populated by Roblox on touch Tool.Activated.
+  local target=hit and hit.Position or (mouse.Target and mouse.Hit.Position)
+  if not target then toolStatus.Text="Aponte para o mapa.";return end
+  local r=invoke("placeTool",tool:GetAttribute("WoodToolId"),target)
+  if r and r.part then
+   toolStatus.Text=string.format("Colocada: X %.1f Y %.1f Z %.1f",r.part.x,r.part.y,r.part.z)
+  end
+ end)
+ tool.Destroying:Connect(function() wired[tool]=nil end)
+end
+local function watch(container)
+ for _,child in ipairs(container:GetChildren()) do wireTool(child) end
+ container.ChildAdded:Connect(wireTool)
+end
+watch(player:WaitForChild("Backpack"))
+local function characterAdded(char)
+ setEquipped(nil)
+ watch(char)
+end
+if player.Character then characterAdded(player.Character) end
+player.CharacterAdded:Connect(characterAdded)
 task.spawn(function()
- local result=call("ping")
- if not result or not result.ok then gui:Destroy() end
+ local r=invoke("ping")
+ if not r or not r.ok then gui:Destroy() end
 end)
