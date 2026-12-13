@@ -63,11 +63,29 @@ for _,part in ipairs(npc:GetDescendants()) do
 end
 
 local bounds, size = stall:GetBoundingBox()
--- Center in the footprint, standing at the base of the wooden stall.
-local ground = bounds.Position.Y - size.Y * 0.5
-local npcHeight = npc:GetExtentsSize().Y
-local position = Vector3.new(bounds.Position.X, ground + npcHeight * 0.5 + 0.12, bounds.Position.Z)
-npc:PivotTo(CFrame.lookAt(position, position + Vector3.new(0,0,-1)))
+-- Find the actual surface under the vendor, not the center of the roof.
+-- Start the ray close to the lower stall area to avoid hitting the canopy.
+local baseY = bounds.Position.Y - size.Y * 0.5
+local centerX, centerZ = bounds.Position.X, bounds.Position.Z
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances = {stall, workspace.Terrain}
+params.IgnoreWater = true
+local hit = workspace:Raycast(
+    Vector3.new(centerX, baseY + 4, centerZ),
+    Vector3.new(0, -12, 0),
+    params
+)
+local floorY = hit and hit.Position.Y or baseY
+-- PivotTo places the model pivot, not its feet. Measure the real lowest
+-- point of the generated avatar after positioning, then align feet to floor.
+npc:PivotTo(CFrame.lookAt(
+    Vector3.new(centerX, floorY + 3, centerZ),
+    Vector3.new(centerX, floorY + 3, centerZ - 1)
+))
+local avatarBounds, avatarSize = npc:GetBoundingBox()
+local feetY = avatarBounds.Position.Y - avatarSize.Y * 0.5
+npc:PivotTo(npc:GetPivot() + Vector3.new(0, floorY - feetY + 0.03, 0))
 npc.Parent = workspace
 
 -- Small non-blocking label. Never expose a friend's username in the world.
