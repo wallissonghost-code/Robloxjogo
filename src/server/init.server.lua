@@ -664,18 +664,21 @@ altarAction.OnServerEvent:Connect(function(p,action,altarId)
  end
 end)
 local function spawnComponentPickup(p,altarId,slot,position)
+ local roll=rng:NextNumber()
+ local rarity=roll<.45 and "Comum" or roll<.7 and "Incomum" or roll<.85 and "Raro" or roll<.93 and "Épico" or roll<.975 and "Lendário" or roll<.995 and "Mítico" or "Secreto"
  local tool=Instance.new("Tool")
  tool.Name="Altar "..altarId.." | Peça "..slot
  tool.RequiresHandle=true; tool.CanBeDropped=false
  tool:SetAttribute("AltarId",altarId)
  tool:SetAttribute("ComponentSlot",slot)
- tool:SetAttribute("Rarity","Comum")
+ tool:SetAttribute("Rarity",rarity)
  tool:SetAttribute("AltarComponent",true)
  tool.ToolTip="Componente do Altar "..altarId
  local part=Instance.new("Part")
  part.Name="Handle"; part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
  part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
- part.Color=altarId==1 and Color3.fromRGB(167,106,255) or Color3.fromRGB(65,179,255)
+ part.Color=auraColors[rarity]
+ decorateAltarPart(part,rarity,true)
  part.Position=position+Vector3.new((slot-3)*3,2,11)
  part.Parent=tool
  tool.Parent=workspace
@@ -689,7 +692,7 @@ local function spawnComponentPickup(p,altarId,slot,position)
   local bag=who:FindFirstChildOfClass("Backpack")
   if not data or not root or not bag or (root.Position-part.Position).Magnitude>11 then return end
   if data.inventory[slot] then return end
-  data.inventory[slot]="Comum"
+  data.inventory[slot]=rarity
   data.tools[slot]=tool
   prompt:Destroy()
   part.Anchored=false; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
