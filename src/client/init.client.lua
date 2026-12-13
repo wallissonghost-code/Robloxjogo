@@ -56,6 +56,8 @@ make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDi
 local remote=game:GetService("ReplicatedStorage"):WaitForChild("AuraInventory",15)
 local slots={}
 local hotbarTools={}
+local hotbarPage=1
+local hotbarTotal=0
 local function selectSlot(i)
  local tool=hotbarTools[i]
  if not tool then return end
@@ -76,6 +78,12 @@ for i=1,5 do
  slots[i]={stroke=stroke,image=image,name=name}
  button.Activated:Connect(function() selectSlot(i) end)
 end
+local pageButton=make("TextButton",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-150),Size=UDim2.fromOffset(105,27),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=12,Text="Itens 1/1",Visible=false})
+round(pageButton,5)
+pageButton.Activated:Connect(function()
+ hotbarPage=hotbarPage%math.max(1,math.ceil(hotbarTotal/5))+1
+ refreshInventory()
+end)
 local drop=make("TextButton",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-80),Size=UDim2.fromOffset(90,30),BackgroundColor3=Color3.fromRGB(8,32,62),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=14,Text="Soltar",Visible=false})
 round(drop,6)
 local dropScale=make("UIScale",drop,{Scale=1})
@@ -94,9 +102,12 @@ local function refreshInventory()
   if rank(a)==rank(b) then return a.Name<b.Name end
   return rank(a)<rank(b)
  end)
+ hotbarTotal=#found
+ local pages=math.max(1,math.ceil(#found/5))
+ hotbarPage=math.min(hotbarPage,pages)
  selectedTool=nil
  for i=1,5 do
-  local tool=found[i]
+  local tool=found[(hotbarPage-1)*5+i]
   hotbarTools[i]=tool
   local ui=slots[i]
   ui.stroke.Enabled=tool~=nil
@@ -110,6 +121,8 @@ local function refreshInventory()
   end
  end
  drop.Visible=selectedTool~=nil and not player:GetAttribute("Meditating")
+ pageButton.Visible=pages>1 and not player:GetAttribute("Meditating")
+ pageButton.Text="Itens "..hotbarPage.."/"..pages
 end
 local function dropSelected()
  if not selectedTool then return end
@@ -288,6 +301,7 @@ local function refreshMeditationUi()
  if meditating then closeAltar() end
  hot.Visible=not meditating
  drop.Visible=not meditating and selectedTool~=nil
+ pageButton.Visible=not meditating and hotbarTotal>5
  altarPanel.Visible=altarPanel.Visible and not meditating
 end
 player:GetAttributeChangedSignal("Meditating"):Connect(refreshMeditationUi)
