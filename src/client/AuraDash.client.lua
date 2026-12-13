@@ -5,6 +5,11 @@ local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local player=Players.LocalPlayer
 local remote=RS:WaitForChild("AuraDash")
+local dashVisual=RS:WaitForChild("AuraDashVisual")
+local visualUntil=0
+dashVisual.OnClientEvent:Connect(function(duration)
+ visualUntil=os.clock()+duration
+end)
 local DISTANCE=45
 local COOLDOWN=3
 local nextReady=0
@@ -155,7 +160,7 @@ local function dashAnimation()
  local hum=char and char:FindFirstChildOfClass("Humanoid")
  local root=char and char:FindFirstChild("HumanoidRootPart")
  local now=workspace:GetServerTimeNow()
- local dashing=hum and hum.Health>0 and root and (player:GetAttribute("DashUntil") or 0)>now
+ local dashing=hum and hum.Health>0 and root and (os.clock()<visualUntil or (player:GetAttribute("DashUntil") or 0)>now)
  if not dashing then
   if wasDashing then resetMotors() end
   wasDashing=false
@@ -181,8 +186,10 @@ local function dashAnimation()
  if rightShoulder then rightShoulder.Transform=CFrame.Angles(-.45+stride*swing,0,.1) end
  if joints.Waist then joints.Waist.Transform=CFrame.Angles(-lean,0,0) end
 end
-RunService:BindToRenderStep("AuraDashSprintPose",Enum.RenderPriority.Character.Value+1,dashAnimation)
+-- Animator updates Motor6D.Transform after PreAnimation; apply pose in PreSimulation so it is not overwritten.
+RunService.PreSimulation:Connect(dashAnimation)
 player.CharacterAdded:Connect(function()
  wasDashing=false
+ visualUntil=0
  table.clear(joints)
 end)
