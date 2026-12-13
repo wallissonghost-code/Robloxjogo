@@ -291,6 +291,7 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
  if owner then
   prompt.KeyboardKeyCode=Enum.KeyCode.E
+  prompt.UIOffset=Vector2.new(-140,0)
   prompt.Exclusivity=Enum.ProximityPromptExclusivity.AlwaysShow
  end
  local occupant
@@ -300,10 +301,9 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
   modifyPrompt.Name="ModifyAltarPrompt"; modifyPrompt.ActionText="Modificar"; modifyPrompt.ObjectText=model.Name
   modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false
   modifyPrompt.KeyboardKeyCode=Enum.KeyCode.F
+  modifyPrompt.UIOffset=Vector2.new(140,0)
   modifyPrompt.Exclusivity=Enum.ProximityPromptExclusivity.AlwaysShow
-  local attachment=Instance.new("Attachment")
-  attachment.Name="ModifyPromptAttachment"; attachment.Position=Vector3.new(3,0,0); attachment.Parent=platform
-  modifyPrompt.Parent=attachment
+  modifyPrompt.Parent=platform
   modifyPrompt.Triggered:Connect(function(p)
    if p~=owner or meditating[p] or (p.Character and p.Character:FindFirstChild("HumanoidRootPart") and (p.Character.HumanoidRootPart.Position-platform.Position).Magnitude>14) then return end
    if modifyCallback then modifyCallback(p,model,platform) end
