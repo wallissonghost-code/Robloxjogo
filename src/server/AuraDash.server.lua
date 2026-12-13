@@ -4,6 +4,8 @@ local RS=game:GetService("ReplicatedStorage")
 local RunService=game:GetService("RunService")
 local remote=Instance.new("RemoteFunction")
 remote.Name="AuraDash";remote.Parent=RS
+local fx=Instance.new("RemoteEvent")
+fx.Name="AuraDashVisual";fx.Parent=RS
 local DISTANCE=45
 local DURATION=.5
 local COOLDOWN=3
@@ -39,6 +41,7 @@ remote.OnServerInvoke=function(p)
  last[p]=now;busy[p]=true
  p:SetAttribute("Energy",energy-COST)
  p:SetAttribute("DashUntil",now+DURATION)
+ fx:FireClient(p,DURATION)
  local original=hum.AutoRotate
  hum.AutoRotate=false
  local start=root.Position
