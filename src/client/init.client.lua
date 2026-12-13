@@ -1,1 +1,110 @@
--- Client entry point for the new game.
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "AuraHUD"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+gui.Parent = player:WaitForChild("PlayerGui")
+task.spawn(function()
+ for i=1,10 do
+  local ok = pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health,false) end)
+  if ok then break end
+  task.wait(0.5)
+ end
+end)
+local function make(class,parent,props)
+ local obj=Instance.new(class)
+ for k,v in pairs(props) do obj[k]=v end
+ obj.Parent=parent
+ return obj
+end
+local function round(obj,r)
+ make("UICorner",obj,{CornerRadius=UDim.new(0,r)})
+end
+local function label(parent,text,size,pos,dim)
+ return make("TextLabel",parent,{BackgroundTransparency=1,Text=text,Font=Enum.Font.GothamBold,TextSize=size,TextColor3=Color3.new(1,1,1),TextStrokeTransparency=0.35,Position=pos,Size=dim})
+end
+local stats=make("Frame",gui,{BackgroundTransparency=1,AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,12,1,-10),Size=UDim2.fromOffset(320,96)})
+local level=label(stats,"Lv. 1",24,UDim2.fromOffset(0,0),UDim2.fromOffset(320,25))
+level.TextXAlignment=Enum.TextXAlignment.Left
+local function bar(y,color,caption)
+ local outer=make("Frame",stats,{Position=UDim2.fromOffset(0,y),Size=UDim2.fromOffset(320,22),BackgroundColor3=Color3.fromRGB(24,25,39),BorderSizePixel=0,ClipsDescendants=true})
+ round(outer,5)
+ make("UIStroke",outer,{Color=Color3.fromRGB(5,8,14),Thickness=2})
+ local fill=make("Frame",outer,{Size=UDim2.fromScale(1,1),BackgroundColor3=color,BorderSizePixel=0})
+ round(fill,4)
+ make("UIGradient",fill,{Rotation=90,Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(145,145,145))})
+ local txt=label(outer,caption,14,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
+ txt.ZIndex=3
+ return function(value,max,prefix)
+  fill.Size=UDim2.fromScale(math.clamp(value/math.max(max,1),0,1),1)
+  txt.Text=prefix..math.floor(value).." / "..math.floor(max)
+ end
+end
+local xp=bar(28,Color3.fromRGB(100,100,145),"0 / 100")
+local hp=bar(54,Color3.fromRGB(45,255,0),"Vida 100 / 100")
+local energy=bar(80,Color3.fromRGB(0,195,255),"Energia 100 / 100")
+local title=make("Frame",gui,{AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-12,0,12),Size=UDim2.fromOffset(210,40),BackgroundColor3=Color3.fromRGB(8,32,62),BackgroundTransparency=0.15,BorderSizePixel=0})
+round(title,8)
+label(title,"Expanda Sua Aura",17,UDim2.fromScale(0,0),UDim2.fromScale(1,1))
+local hot=make("Frame",gui,{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,-10),Size=UDim2.fromOffset(330,64),BackgroundTransparency=1})
+make("UIListLayout",hot,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),HorizontalAlignment=Enum.HorizontalAlignment.Center})
+local slots={}
+local selected=nil
+local function selectSlot(i)
+ selected=if selected==i then nil else i
+ for j,slot in ipairs(slots) do slot.stroke.Enabled=(j==selected) end
+end
+for i=1,5 do
+ local button=make("TextButton",hot,{LayoutOrder=i,Size=UDim2.fromOffset(62,62),BackgroundColor3=Color3.fromRGB(4,27,62),BackgroundTransparency=0.18,BorderSizePixel=0,Text="",AutoButtonColor=false})
+ round(button,5)
+ local number=label(button,tostring(i),14,UDim2.fromOffset(5,2),UDim2.fromOffset(20,18))
+ number.TextXAlignment=Enum.TextXAlignment.Left
+ local stroke=make("UIStroke",button,{Color=Color3.fromRGB(130,215,255),Thickness=2,Enabled=false})
+ slots[i]={stroke=stroke}
+ button.Activated:Connect(function() selectSlot(i) end)
+end
+local keys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.Five}
+UIS.InputBegan:Connect(function(input,processed)
+ if processed then return end
+ for i,key in ipairs(keys) do if input.KeyCode==key then selectSlot(i) break end end
+end)
+local statScale=make("UIScale",stats,{Scale=1})
+local hotScale=make("UIScale",hot,{Scale=1})
+local titleScale=make("UIScale",title,{Scale=1})
+local function resize()
+ local w=gui.AbsoluteSize.X
+ local h=gui.AbsoluteSize.Y
+ local s=math.clamp(math.min(w/1100,h/650),0.48,1)
+ statScale.Scale=s
+ hotScale.Scale=s
+ titleScale.Scale=s
+ local mobile=UIS.TouchEnabled
+ stats.Position=UDim2.new(0,12,1,mobile and -110*s or -16)
+ hot.Position=UDim2.new(0.5,0,1,-12)
+ if w<600 then stats.Position=UDim2.new(0,8,1,-110*s) end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+resize()
+local function refresh()
+ level.Text="Lv. "..tostring(player:GetAttribute("Level") or 1)
+ xp(player:GetAttribute("XP") or 0,player:GetAttribute("MaxXP") or 100,"")
+ energy(player:GetAttribute("Energy") or 100,player:GetAttribute("MaxEnergy") or 100,"Energia ")
+end
+for _,name in ipairs({"Level","XP","MaxXP","Energy","MaxEnergy"}) do player:GetAttributeChangedSignal(name):Connect(refresh) end
+refresh()
+local connections={}
+local function characterAdded(character)
+ for _,c in ipairs(connections) do c:Disconnect() end
+ table.clear(connections)
+ local humanoid=character:WaitForChild("Humanoid")
+ if player.Character~=character then return end
+ local function update() hp(humanoid.Health,humanoid.MaxHealth,"Vida ") end
+ table.insert(connections,humanoid.HealthChanged:Connect(update))
+ table.insert(connections,humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(update))
+ update()
+end
+player.CharacterAdded:Connect(characterAdded)
+if player.Character then task.spawn(characterAdded,player.Character) end
