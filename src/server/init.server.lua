@@ -1,42 +1,45 @@
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local rng = Random.new()
-local ok, asset = pcall(function()
-    return InsertService:LoadAsset(9742857002)
-end)
-if not ok then
-    warn("Sakura asset unavailable:", asset)
-    return
-end
-local item = Instance.new("Model")
-item.Name = "SakuraCollectible"
-for _, obj in ipairs(asset:GetDescendants()) do
-    if obj:IsA("LuaSourceContainer") or obj:IsA("ProximityPrompt") or obj:IsA("ClickDetector") or obj:IsA("Sound") or obj:IsA("Constraint") or obj:IsA("JointInstance") then
-        obj:Destroy()
+local allowed={Model=true,Folder=true,Accessory=true,Part=true,MeshPart=true,UnionOperation=true,WedgePart=true,CornerWedgePart=true,SpecialMesh=true,BlockMesh=true,CylinderMesh=true,Decal=true,Texture=true,SurfaceAppearance=true,Attachment=true}
+local function loadVisual(id,name)
+ local ok,asset=pcall(function() return InsertService:LoadAsset(id) end)
+ if not ok then warn("[AssetAudit]",id,name,"load failed",asset); return nil end
+ local scripts,removed,parts=0,0,0
+ for _,obj in ipairs(asset:GetDescendants()) do
+  if obj:IsA("LuaSourceContainer") then scripts+=1; warn("[AssetAudit]",id,obj.ClassName,obj:GetFullName()) end
+ end
+ local model=Instance.new("Model"); model.Name=name
+ -- Rebuild only permitted visual nodes, flattening unsupported containers.
+ local function copyChildren(source,target)
+  for _,obj in ipairs(source:GetChildren()) do
+   if allowed[obj.ClassName] then
+    local clone=obj:Clone()
+    if clone then
+     clone:ClearAllChildren()
+     for key in pairs(clone:GetAttributes()) do clone:SetAttribute(key,nil) end
+     for _,tag in ipairs(game:GetService("CollectionService"):GetTags(clone)) do game:GetService("CollectionService"):RemoveTag(clone,tag) end
+     if clone:IsA("BasePart") then
+      parts+=1; clone.Anchored=true; clone.CanCollide=false; clone.CanTouch=false; clone.CanQuery=false; clone.Massless=true
+     end
+     clone.Parent=target; copyChildren(obj,clone)
     end
+   else
+    removed+=1
+    if obj:IsA("Tool") then copyChildren(obj,target) end
+   end
+  end
+ end
+ copyChildren(asset,model); asset:Destroy()
+ print("[AssetAudit]",id,name,"scripts",scripts,"excluded",removed,"parts",parts)
+ if parts==0 or parts>500 then model:Destroy(); warn("[AssetAudit] rejected geometry",id); return nil end
+ return model
 end
-for _, obj in ipairs(asset:GetChildren()) do
-    obj.Parent = item
+local item=loadVisual(9742857002,"Sakura")
+if item then
+ local _,size=item:GetBoundingBox()
+ item:ScaleTo(item:GetScale()*3/math.max(size.X,size.Y,size.Z))
 end
-asset:Destroy()
-local parts = {}
-for _, obj in ipairs(item:GetDescendants()) do
-    if obj:IsA("BasePart") then
-        obj.Anchored = true
-        obj.CanCollide = false
-        obj.CanTouch = false
-        obj.CanQuery = false
-        obj.Massless = true
-        table.insert(parts, obj)
-    end
-end
-if #parts == 0 then
-    item:Destroy()
-    warn("Sakura asset contains no geometry")
-    return
-end
-local _, size = item:GetBoundingBox()
-item:ScaleTo(item:GetScale() * 3 / math.max(size.X, size.Y, size.Z))
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local remote = Instance.new("RemoteEvent")
 remote.Name = "AuraInventory"
@@ -75,7 +78,7 @@ local function clearOwner(rec)
   held[p]=nil
   p:SetAttribute("SakuraOwned",false)
   p:SetAttribute("SakuraEquipped",false)
-  p:SetAttribute("SakuraRarity",nil)
+  p:SetAttribute("SakuraRarity",nil); p:SetAttribute("ItemTexture",nil)
  end
 end
 local function place(rec,pos,natural)
@@ -88,13 +91,18 @@ local function place(rec,pos,natural)
  rec.tag.Enabled=true
  rec.expires=now()+(natural and rec.tier.ttl or 180)
 end
-local function spawnItem(tier,index)
- local model=item:Clone()
+local function spawnItem(tier,index,template,assetId,displayName,testPos)
+ template=template or item
+ if not template then tier.due=now()+60; return end
+ assetId=assetId or 9742857002; displayName=displayName or "Sakura"
+ local model=template:Clone()
+ local _,size=model:GetBoundingBox()
+ model:ScaleTo(model:GetScale()*3/math.max(size.X,size.Y,size.Z))
  local tool=Instance.new("Tool")
- tool.Name="Sakura"
+ tool.Name=displayName
  tool.RequiresHandle=true
  tool.CanBeDropped=false
- tool.TextureId="rbxthumb://type=Asset&id=9742857002&w=150&h=150"
+ tool.TextureId="rbxthumb://type=Asset&id="..assetId.."&w=150&h=150"
  tool:SetAttribute("AuraSlot",1)
  tool:SetAttribute("Rarity",tier.name)
  local box,bounds=model:GetBoundingBox()
@@ -110,20 +118,21 @@ local function spawnItem(tier,index)
   end
  end
  local prompt=Instance.new("ProximityPrompt")
- prompt.ObjectText="Sakura"; prompt.ActionText="Pegar"; prompt.MaxActivationDistance=10
+ prompt.ObjectText=displayName; prompt.ActionText="Pegar"; prompt.MaxActivationDistance=10
  prompt.RequiresLineOfSight=false; prompt.Parent=root
  local tag=Instance.new("BillboardGui")
  tag.Size=UDim2.fromOffset(140,40); tag.StudsOffsetWorldSpace=Vector3.new(0,bounds.Y+0.7,0)
  tag.MaxDistance=40; tag.AlwaysOnTop=false; tag.Parent=root
  local label=Instance.new("TextLabel")
- label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Text="Sakura\n"..tier.name
+ label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Text=displayName.."\n"..tier.name
  label.TextColor3=tier.color; label.TextStrokeTransparency=.25; label.Font=Enum.Font.GothamBold
  label.TextSize=14; label.Parent=tag
  local rec={tool=tool,root=root,prompt=prompt,tag=tag,tier=tier}
  records[rec]=true
  local pos=Vector3.new(rng:NextNumber(-235,235),0,rng:NextNumber(-235,235))
  if pos.Magnitude<20 then pos=pos+Vector3.new(30,0,0) end
- place(rec,pos,true)
+ place(rec,testPos or pos,not testPos)
+ if testPos then rec.expires=math.huge end
  prompt.Triggered:Connect(function(p)
   if rec.owner or held[p] or not records[rec] or not rec.expires or now()>=rec.expires then return end
   local c=p.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart")
@@ -131,10 +140,11 @@ local function spawnItem(tier,index)
   if not hrp or not hum or hum.Health<=0 or not bag or (hrp.Position-root.Position).Magnitude>12 then return end
   rec.owner=p; held[p]=rec; rec.natural=false; rec.expires=nil
   prompt.Enabled=false; tag.Enabled=false; tool.Parent=bag; root.Anchored=false
-  p:SetAttribute("SakuraOwned",true); p:SetAttribute("SakuraEquipped",false); p:SetAttribute("SakuraRarity",tier.name)
+  p:SetAttribute("SakuraOwned",true); p:SetAttribute("SakuraEquipped",false); p:SetAttribute("SakuraRarity",tier.name); p:SetAttribute("ItemTexture",tool.TextureId)
   rec.death=hum.Died:Connect(function() if rec.owner==p then place(rec,hrp.Position,false) end end)
  end)
- notice:FireAllClients("Sakura ["..tier.name.."] apareceu em X: "..math.round(root.Position.X).." | Z: "..math.round(root.Position.Z),index,tier.color)
+ if testPos then return end
+ notice:FireAllClients(displayName.." ["..tier.name.."] apareceu em X: "..math.round(root.Position.X).." | Z: "..math.round(root.Position.Z),index,tier.color)
  lastSpawn=now(); tier.due=lastSpawn+rng:NextNumber(tier.lo,tier.hi)
 end
 remote.OnServerEvent:Connect(function(p,action,slot)
@@ -158,6 +168,21 @@ local function watch(p) p.CharacterRemoving:Connect(function(c) release(p,c) end
 Players.PlayerAdded:Connect(watch)
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 Players.PlayerRemoving:Connect(function(p) release(p,p.Character) end)
+local exhibits={{14934252653,"Capa"},{76722373571113,"Altar 1"},{98026298493274,"Altar 2"},{14672893210,"Dragão esqueleto"}}
+local gallery=Instance.new("Folder"); gallery.Name="AssetGallery"; gallery.Parent=workspace
+for i,entry in ipairs(exhibits) do
+ local model=loadVisual(entry[1],entry[2])
+ if model then
+  local x=(i-2.5)*24
+  local _,size=model:GetBoundingBox()
+  model:ScaleTo(model:GetScale()*math.min(1,18/math.max(size.X,size.Y,size.Z)))
+  local box,bounds=model:GetBoundingBox()
+  local target=Vector3.new(x,bounds.Y/2+.02,-38)
+  model:PivotTo(model:GetPivot()+target-box.Position)
+  model.Parent=gallery
+  spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
+ end
+end
 while true do
  local time=now()
  local count,counts=0,{}
