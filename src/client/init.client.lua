@@ -188,3 +188,72 @@ UIS.JumpRequest:Connect(exitMeditation)
 UIS.InputBegan:Connect(function(input,processed)
  if not processed and (input.KeyCode==Enum.KeyCode.Space or input.KeyCode==Enum.KeyCode.ButtonA) then exitMeditation() end
 end)
+
+
+-- Owner-only visual inspector. All changes are local and reversible.
+local inspectorRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraAssetInspector",15)
+if inspectorRemote then
+ local panel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.47),Size=UDim2.fromOffset(310,325),BackgroundColor3=Color3.fromRGB(13,27,47),BorderSizePixel=0,Visible=false,ZIndex=20})
+ round(panel,10)
+ local panelScale=make("UIScale",panel,{Scale=1})
+ local heading=label(panel,"Inspecionar",17,UDim2.fromOffset(12,8),UDim2.fromOffset(235,28)); heading.ZIndex=21; heading.TextXAlignment=Enum.TextXAlignment.Left
+ local close=make("TextButton",panel,{Position=UDim2.fromOffset(270,8),Size=UDim2.fromOffset(30,28),Text="X",Font=Enum.Font.GothamBold,TextSize=18,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(80,45,55),ZIndex=22});round(close,5)
+ local info=label(panel,"",12,UDim2.fromOffset(12,39),UDim2.fromOffset(280,24));info.ZIndex=21;info.TextXAlignment=Enum.TextXAlignment.Left
+ local scrolling=make("ScrollingFrame",panel,{Position=UDim2.fromOffset(10,70),Size=UDim2.fromOffset(290,205),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ZIndex=21})
+ local grid=make("UIGridLayout",scrolling,{CellSize=UDim2.fromOffset(49,42),CellPadding=UDim2.fromOffset(7,7),SortOrder=Enum.SortOrder.LayoutOrder})
+ local restore=make("TextButton",panel,{Position=UDim2.fromOffset(10,283),Size=UDim2.fromOffset(290,32),Text="Restaurar todas",Font=Enum.Font.GothamBold,TextSize=14,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(42,79,118),ZIndex=21});round(restore,6)
+ local currentModel,parts={},{}
+ local hidden={}
+ local function restoreAll()
+  for _,part in ipairs(parts) do if part and part.Parent then part.LocalTransparencyModifier=0 end end
+  hidden={}
+ end
+ local function dismiss() restoreAll();panel.Visible=false;currentModel=nil;parts={} end
+ close.Activated:Connect(dismiss)
+ restore.Activated:Connect(function()
+  restoreAll()
+  for _,obj in ipairs(scrolling:GetChildren()) do
+   if obj:IsA("TextButton") then obj.BackgroundColor3=Color3.fromRGB(39,61,89) end
+  end
+  info.Text="Todas as peças restauradas"
+ end)
+ local function openInspector(name,count)
+  dismiss()
+  local gallery=workspace:FindFirstChild("AssetGallery")
+  local model=gallery and gallery:FindFirstChild(name)
+  if not model then return end
+  currentModel=model
+  for _,obj in ipairs(model:GetDescendants()) do
+   if obj:IsA("BasePart") and obj:GetAttribute("InspectIndex") then
+    parts[obj:GetAttribute("InspectIndex")]=obj
+   end
+  end
+  for _,obj in ipairs(scrolling:GetChildren()) do if obj:IsA("TextButton") then obj:Destroy() end end
+  heading.Text=name.." — Peças"
+  info.Text=tostring(count).." peças | Toque para ocultar"
+  for i=1,count do
+   local part=parts[i]
+   local button=make("TextButton",scrolling,{LayoutOrder=i,Text=tostring(i),Font=Enum.Font.GothamBold,TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(39,61,89),BorderSizePixel=0,ZIndex=22})
+   round(button,5)
+   button.Activated:Connect(function()
+    if not part or not part.Parent then return end
+    hidden[i]=not hidden[i]
+    part.LocalTransparencyModifier=hidden[i] and 1 or 0
+    button.BackgroundColor3=hidden[i] and Color3.fromRGB(138,54,59) or Color3.fromRGB(39,61,89)
+    local ids={}
+    for id,yes in pairs(hidden) do if yes then table.insert(ids,id) end end
+    table.sort(ids)
+    info.Text=#ids>0 and ("Ocultas: "..table.concat(ids,", ")) or "Nenhuma peça oculta"
+   end)
+  end
+  local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/310,(h-30)/325)))
+  panel.Visible=true
+ end
+ inspectorRemote.OnClientEvent:Connect(openInspector)
+ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+  local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
+  panelScale.Scale=math.min(1,math.max(.55,math.min((w-20)/310,(h-30)/325)))
+ end)
+ player.CharacterRemoving:Connect(dismiss)
+end
