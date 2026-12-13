@@ -502,8 +502,8 @@ altarRemote.Name="AuraAltarModify"; altarRemote.Parent=ReplicatedStorage
 local plotCounter=0
 local rarityNames=AltarBalance.RarityOrder
 local componentGroups={
- [1]={{2,7},{3,8},{4,9},{5},{6}},
- [2]={{1,7},{2,8},{4,9},{5},{6}},
+ [1]={{2},{3},{4},{5},{6},{7},{8},{9}},
+ [2]={{1},{2},{4},{5},{6},{7},{8},{9}},
 }
 local function getPlotPosition(index)
  local col=(index-1)%5
@@ -514,18 +514,57 @@ local function sendAltarState(p,altarId)
  local data=ownedAltars[p] and ownedAltars[p][altarId]
  if not data then return end
  local inventory={}
- for i=1,5 do inventory[i]=data.inventory[i] end
+ for i=1,AltarBalance.SlotCount do inventory[i]=data.inventory[i] end
  altarRemote:FireClient(p,"state",altarId,inventory,data.equipped)
+end
+local auraColors={
+ ["Comum"]=Color3.fromRGB(185,195,210),
+ ["Incomum"]=Color3.fromRGB(68,235,124),
+ ["Raro"]=Color3.fromRGB(60,158,255),
+ ["Épico"]=Color3.fromRGB(184,92,255),
+ ["Lendário"]=Color3.fromRGB(255,194,62),
+ ["Mítico"]=Color3.fromRGB(255,75,85),
+ ["Secreto"]=Color3.fromRGB(255,65,207),
+}
+local auraStrength={Comum=.2,Incomum=.35,Raro=.5,["Épico"]=.65,["Lendário"]=.8,["Mítico"]=.95,Secreto=1.2}
+local function decorateAltarPart(part,rarity,active)
+ local color=auraColors[rarity] or auraColors.Comum
+ local strength=auraStrength[rarity] or .2
+ local emitter=part:FindFirstChild("AltarAuraParticles")
+ if not emitter then
+  emitter=Instance.new("ParticleEmitter")
+  emitter.Name="AltarAuraParticles"
+  emitter.Texture="rbxasset://textures/particles/sparkles_main.dds"
+  emitter.LightEmission=.8
+  emitter.SpreadAngle=Vector2.new(45,45)
+  emitter.Speed=NumberRange.new(.4,1.4)
+  emitter.Lifetime=NumberRange.new(.7,1.5)
+  emitter.Rotation=NumberRange.new(0,360)
+  emitter.RotSpeed=NumberRange.new(-35,35)
+  emitter.Parent=part
+ end
+ emitter.Color=ColorSequence.new(color)
+ emitter.Rate=math.floor(3+strength*13)
+ emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.12+strength*.12),NumberSequenceKeypoint.new(1,0)})
+ emitter.Enabled=active
+ local light=part:FindFirstChild("AltarAuraLight")
+ if not light then light=Instance.new("PointLight"); light.Name="AltarAuraLight"; light.Parent=part end
+ light.Color=color; light.Brightness=strength*.65; light.Range=5+strength*4; light.Enabled=active
+ local highlight=part:FindFirstChild("AltarAuraHighlight")
+ if not highlight then highlight=Instance.new("Highlight"); highlight.Name="AltarAuraHighlight"; highlight.Adornee=part; highlight.DepthMode=Enum.HighlightDepthMode.Occluded; highlight.Parent=part end
+ highlight.FillColor=color; highlight.FillTransparency=math.clamp(.94-strength*.14,.75,.96)
+ highlight.OutlineColor=color; highlight.OutlineTransparency=.45
+ highlight.Enabled=active
 end
 local function refreshVisuals(data)
  for slot,parts in ipairs(data.parts) do
-  local active=data.equipped[slot]~=nil
-  for _,part in ipairs(parts) do
+  local rarity=data.equipped[slot]
+  local active=rarity~=nil
+  for index,part in ipairs(parts) do
    if part.Parent then
     part.Transparency=active and (part:GetAttribute("OriginalTransparency") or 0) or 1
-    part.CanCollide=false -- Visual altar components must never trap the character.
-    part.CanTouch=false
-    part.CanQuery=active
+    part.CanCollide=false; part.CanTouch=false; part.CanQuery=active
+    decorateAltarPart(part,rarity,active and index==1)
    end
   end
  end
@@ -592,7 +631,7 @@ altarRemote.OnServerEvent:Connect(function(p,action,altarId,slot)
  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
  if not root or (root.Position-data.model:GetPivot().Position).Magnitude>18 or meditating[p] then return end
  if action=="close" then return end
- if typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>5 then return end
+ if typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>AltarBalance.SlotCount then return end
  if action=="equip" and data.inventory[slot] and not data.equipped[slot] then
   local tool=data.tools and data.tools[slot]
   if not tool or (tool.Parent~=p:FindFirstChildOfClass("Backpack") and tool.Parent~=p.Character) then return end
@@ -702,7 +741,7 @@ local function createPlayerAltars(p)
   entries[altarId]=buildPersonalAltar(p,altarId,pos)
   if entries[altarId] then
    entries[altarId].pickups={}
-   for slot=1,5 do
+   for slot=1,AltarBalance.SlotCount do
     table.insert(entries[altarId].pickups,spawnComponentPickup(p,altarId,slot,pos))
    end
   end
