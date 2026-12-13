@@ -7,7 +7,7 @@ local HttpService=game:GetService("HttpService")
 local remote=RS:FindFirstChild("LobbyWoodEdit") or Instance.new("RemoteFunction")
 remote.Name="LobbyWoodEdit";remote.Parent=RS
 local ASSET="LobbyAssetPreview_100153971169388"
-local STORE=DSS:GetDataStore("LobbyStallFinal33PartsV5")
+local STORE=DSS:GetDataStore("LobbyStallFinal35PartsV6")
 local BASE_DELETED=0
 local initial=nil
 local copies={}
@@ -102,7 +102,7 @@ local function save()
   end
  end
  local ok,err=pcall(function()
-  STORE:SetAsync("sharedCreatorLayout",{version=5,asset=100153971169388,deleted=deleted,copies=savedCopies})
+  STORE:SetAsync("sharedCreatorLayout",{version=6,asset=100153971169388,deleted=deleted,copies=savedCopies})
  end)
  return ok,err
 end
@@ -123,7 +123,7 @@ local function export()
  local deleted={}
  for id,yes in pairs(state.deleted) do if yes then table.insert(deleted,id) end end
  table.sort(deleted)
- return {version=4,asset=100153971169388,deletedOriginalIds=deleted,items=entries}
+ return {version=6,asset=100153971169388,deletedOriginalIds=deleted,items=entries}
 end
 remote.OnServerInvoke=function(p,action,id)
  if not permitted(p) then return {error="Editor reservado ao criador."} end
