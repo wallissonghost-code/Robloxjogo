@@ -41,6 +41,25 @@ if item then
  item:ScaleTo(item:GetScale()*3/math.max(size.X,size.Y,size.Z))
 end
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local AltarBalance = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")).Altar
+local altarSlots = {}
+local function updateAltarBonus(p)
+ local slots=altarSlots[p] or {}
+ p:SetAttribute("AltarBonusPercent",AltarBalance.GetBonusPercent(slots))
+ p:SetAttribute("AltarSlotsUsed",0)
+ for i=1,AltarBalance.SlotCount do
+  if slots[i] then p:SetAttribute("AltarSlotsUsed",(p:GetAttribute("AltarSlotsUsed") or 0)+1) end
+ end
+end
+local function initializeAltar(p)
+ altarSlots[p]={}
+ p:SetAttribute("Aura",0)
+ p:SetAttribute("AltarBaseAuraPerSecond",AltarBalance.BaseAuraPerSecond)
+ updateAltarBonus(p)
+end
+Players.PlayerAdded:Connect(initializeAltar)
+for _,p in ipairs(Players:GetPlayers()) do initializeAltar(p) end
+Players.PlayerRemoving:Connect(function(p) altarSlots[p]=nil end)
 local remote = Instance.new("RemoteEvent")
 remote.Name = "AuraInventory"
 remote.Parent = ReplicatedStorage
@@ -211,8 +230,17 @@ local function altarInteraction(model,center,top,width,depth)
   state.death=hum.Died:Connect(function() stop(p) end)
   task.spawn(function()
    local start=now()
+   local nextReward=start+1
    while meditating[p]==state and p.Character==char and root.Parent and hum.Health>0 do
     root.CFrame=base+Vector3.new(0,math.sin((now()-start)*2)*.2,0)
+    local current=now()
+    if current>=nextReward then
+     local ticks=math.min(3,math.floor(current-nextReward)+1)
+     nextReward+=ticks
+     local bonus=AltarBalance.GetBonusPercent(altarSlots[p])
+     local gain=AltarBalance.BaseAuraPerSecond*(1+bonus/100)*ticks
+     p:SetAttribute("Aura",math.round(((p:GetAttribute("Aura") or 0)+gain)*100)/100)
+    end
     task.wait(.1)
    end
    stop(p)
