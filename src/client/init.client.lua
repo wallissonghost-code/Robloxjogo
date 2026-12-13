@@ -320,44 +320,6 @@ task.spawn(function()
   task.wait(.3)
  end
 end)
--- Two independent proximity actions, not overlapping Roblox prompts.
-local altarAction=game:GetService("ReplicatedStorage"):WaitForChild("AuraAltarAction",15)
-local altarChoices=make("Frame",gui,{AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-112),Size=UDim2.fromOffset(256,43),BackgroundTransparency=1,Visible=false,ZIndex=15})
-local choiceScale=make("UIScale",altarChoices,{Scale=1})
-local choiceLayout=make("UIListLayout",altarChoices,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,8),HorizontalAlignment=Enum.HorizontalAlignment.Center})
-local function choice(text)
- local b=make("TextButton",altarChoices,{Size=UDim2.fromOffset(122,42),Text=text,Font=Enum.Font.GothamBold,TextSize=15,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(13,37,68),BorderSizePixel=0,ZIndex=16})
- round(b,7)
- return b
-end
-local meditateChoice=choice("Meditar")
-local modifyChoice=choice("Modificar")
-local nearbyAltar
-meditateChoice.Activated:Connect(function()
- if nearbyAltar and altarAction then altarAction:FireServer("meditate",nearbyAltar) end
-end)
-modifyChoice.Activated:Connect(function()
- if nearbyAltar and altarAction then altarAction:FireServer("modify",nearbyAltar) end
-end)
-task.spawn(function()
- while gui.Parent do
-  nearbyAltar=nil
-  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-  if root and not player:GetAttribute("Meditating") and not altarPanel.Visible then
-   local best=14
-   for altarId=1,2 do
-    local model=workspace:FindFirstChild("Altar "..altarId.." - "..player.UserId)
-    if model then
-     local distance=(root.Position-model:GetPivot().Position).Magnitude
-     if distance<best then best=distance; nearbyAltar=altarId end
-    end
-   end
-  end
-  altarChoices.Visible=nearbyAltar~=nil
-  choiceScale.Scale=math.min(1,math.max(.6,gui.AbsoluteSize.X/850))
-  task.wait(.15)
- end
-end)
 local meditationRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraMeditation",15)
 local lastExit=0
 local function exitMeditation()
