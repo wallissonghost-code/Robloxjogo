@@ -253,7 +253,15 @@ end
 local function registerInspection(model)
  inspectionModels[model.Name]=model
  local entries=indexModel(model)
- for i,part in ipairs(entries) do part:SetAttribute("InspectIndex",i) end
+ local maxIndex=0
+ for _,part in ipairs(entries) do
+  local index=part:GetAttribute("InspectIndex")
+  if typeof(index)=="number" then maxIndex=math.max(maxIndex,index) end
+ end
+ if maxIndex==0 then
+  for i,part in ipairs(entries) do part:SetAttribute("InspectIndex",i) end
+  maxIndex=#entries
+ end
  local root=Instance.new("Part")
  root.Name="InspectorTrigger"; root.Anchored=true; root.Transparency=1; root.CanCollide=false; root.CanQuery=false
  root.Size=Vector3.new(4,4,4)
@@ -265,7 +273,7 @@ local function registerInspection(model)
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=root
  prompt.Triggered:Connect(function(p)
   if not isAdmin(p) then return end
-  inspector:FireClient(p,model.Name,#entries)
+  inspector:FireClient(p,model.Name,maxIndex)
  end)
 end
 inspector.OnServerEvent:Connect(function(p,action,name)
@@ -274,7 +282,9 @@ inspector.OnServerEvent:Connect(function(p,action,name)
  if not model or not model.Parent then return end
  local char=p.Character; local hrp=char and char:FindFirstChild("HumanoidRootPart")
  if not hrp or (hrp.Position-model:GetPivot().Position).Magnitude>70 then return end
- inspector:FireClient(p,name,#indexModel(model))
+ local maxIndex=0
+ for _,part in ipairs(indexModel(model)) do maxIndex=math.max(maxIndex,part:GetAttribute("InspectIndex") or 0) end
+ inspector:FireClient(p,name,maxIndex)
 end)
 
 local exhibits={{14934252653,"Capa"},{76722373571113,"Altar 1"},{98026298493274,"Altar 2"},{14672893210,"Dragão esqueleto"}}
@@ -300,6 +310,19 @@ for i,entry in ipairs(exhibits) do
   local box,bounds=model:GetBoundingBox()
   local target=Vector3.new(x,bounds.Y/2+.02,-38)
   model:PivotTo(model:GetPivot()+target-box.Position)
+  -- Preserve the original inspector numbering and remove the confirmed Altar 2 pieces.
+  -- Index after positioning/scaling, matching the earlier inspector's ordering.
+  if entry[1]==98026298493274 then
+   local indexed=indexModel(model)
+   for index,part in ipairs(indexed) do part:SetAttribute("InspectIndex",index) end
+   for _,index in ipairs({10,11}) do
+    local part=indexed[index]
+    if part then
+     print("[Altar 2] permanently removing inspected part",index,part.Name,part.ClassName)
+     part:Destroy()
+    else warn("[Altar 2] missing inspected part",index) end
+   end
+  end
   model.Parent=gallery
   registerInspection(model)
   spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
