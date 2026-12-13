@@ -98,6 +98,9 @@ local function spawnItem(tier,index,template,assetId,displayName,testPos)
  local model=template:Clone()
  local _,size=model:GetBoundingBox()
  model:ScaleTo(model:GetScale()*3/math.max(size.X,size.Y,size.Z))
+ local targetSize=displayName=="Capa" and 3.5 or 4
+ local _,scaled=model:GetBoundingBox()
+ model:ScaleTo(model:GetScale()*targetSize/math.max(scaled.X,scaled.Y,scaled.Z))
  local tool=Instance.new("Tool")
  tool.Name=displayName
  tool.RequiresHandle=true
@@ -121,12 +124,12 @@ local function spawnItem(tier,index,template,assetId,displayName,testPos)
  prompt.ObjectText=displayName; prompt.ActionText="Pegar"; prompt.MaxActivationDistance=10
  prompt.RequiresLineOfSight=false; prompt.Parent=root
  local tag=Instance.new("BillboardGui")
- tag.Size=UDim2.fromOffset(140,40); tag.StudsOffsetWorldSpace=Vector3.new(0,bounds.Y+0.7,0)
- tag.MaxDistance=40; tag.AlwaysOnTop=false; tag.Parent=root
+ tag.Size=UDim2.fromOffset(140,40); tag.StudsOffsetWorldSpace=Vector3.new(0,bounds.Y+1.4,0)
+ tag.MaxDistance=40; tag.AlwaysOnTop=true; tag.Parent=root
  local label=Instance.new("TextLabel")
  label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=1; label.Text=displayName.."\n"..tier.name
  label.TextColor3=tier.color; label.TextStrokeTransparency=.25; label.Font=Enum.Font.GothamBold
- label.TextSize=14; label.Parent=tag
+ label.TextSize=16; label.Parent=tag
  local rec={tool=tool,root=root,prompt=prompt,tag=tag,tier=tier}
  records[rec]=true
  local pos=Vector3.new(rng:NextNumber(-235,235),0,rng:NextNumber(-235,235))
@@ -168,19 +171,81 @@ local function watch(p) p.CharacterRemoving:Connect(function(c) release(p,c) end
 Players.PlayerAdded:Connect(watch)
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 Players.PlayerRemoving:Connect(function(p) release(p,p.Character) end)
+local meditating={}
+local function altarInteraction(model,center,top,width,depth)
+ local platform=Instance.new("Part")
+ platform.Name="MeditationSurface"; platform.Anchored=true; platform.Transparency=1
+ platform.Size=Vector3.new(width,.25,depth); platform.Position=Vector3.new(center.X,top-.125,center.Z)
+ platform.CanCollide=true; platform.Parent=model
+ local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar / Sair"; prompt.ObjectText=model.Name
+ prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
+ local occupant
+ local function stop(p)
+  local state=meditating[p]; if not state or state.platform~=platform then return end
+  meditating[p]=nil; occupant=nil
+  if state.root.Parent then state.root.Anchored=state.anchored end
+  if state.hum.Parent then state.hum.AutoRotate=state.rotate; state.hum.Sit=false end
+  if state.aura then state.aura:Destroy() end
+  if state.death then state.death:Disconnect() end
+ end
+ prompt.Triggered:Connect(function(p)
+  if occupant==p then stop(p); return end
+  if occupant or meditating[p] or held[p] then return end
+  local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  if not root or not hum or hum.Health<=0 or (root.Position-platform.Position).Magnitude>14 then return end
+  occupant=p
+  local state={platform=platform,root=root,hum=hum,anchored=root.Anchored,rotate=hum.AutoRotate}
+  meditating[p]=state
+  root.Anchored=true; hum.AutoRotate=false; hum.Sit=true
+  local base=CFrame.new(center.X,top+hum.HipHeight+root.Size.Y/2+1.5,center.Z)
+  root.CFrame=base
+  local aura=Instance.new("Highlight"); aura.FillColor=Color3.fromRGB(60,150,255); aura.FillTransparency=.8; aura.OutlineTransparency=.35; aura.DepthMode=Enum.HighlightDepthMode.Occluded; aura.Parent=char; state.aura=aura
+  state.death=hum.Died:Connect(function() stop(p) end)
+  task.spawn(function()
+   local start=now()
+   while meditating[p]==state and p.Character==char and root.Parent and hum.Health>0 do
+    root.CFrame=base+Vector3.new(0,math.sin((now()-start)*2)*.2,0)
+    task.wait(.1)
+   end
+   stop(p)
+  end)
+ end)
+ Players.PlayerRemoving:Connect(stop)
+end
 local exhibits={{14934252653,"Capa"},{76722373571113,"Altar 1"},{98026298493274,"Altar 2"},{14672893210,"Dragão esqueleto"}}
 local gallery=Instance.new("Folder"); gallery.Name="AssetGallery"; gallery.Parent=workspace
 for i,entry in ipairs(exhibits) do
  local model=loadVisual(entry[1],entry[2])
  if model then
-  local x=(i-2.5)*24
+  if entry[1]==98026298493274 then
+   local removed=0
+   for _,obj in ipairs(model:GetDescendants()) do
+    if obj:IsA("BasePart") or obj:IsA("Model") then
+     local n=string.lower(obj.Name)
+     if string.find(n,"sword",1,true) or string.find(n,"blade",1,true) or string.find(n,"espada",1,true) then
+      if obj.Parent then obj:Destroy(); removed+=1 end
+     end
+    end
+   end
+   print("[AltarAudit] sword named objects removed",removed)
+  end
+  local x=(i-2.5)*30
   local _,size=model:GetBoundingBox()
-  model:ScaleTo(model:GetScale()*math.min(1,18/math.max(size.X,size.Y,size.Z)))
+  model:ScaleTo(model:GetScale()*(i==1 and 6 or i==4 and 16 or 18)/math.max(size.X,size.Y,size.Z))
   local box,bounds=model:GetBoundingBox()
   local target=Vector3.new(x,bounds.Y/2+.02,-38)
   model:PivotTo(model:GetPivot()+target-box.Position)
   model.Parent=gallery
   spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
+  if i==2 or i==3 then
+   local b,s=model:GetBoundingBox()
+   local top=b.Position.Y-s.Y/2+(i==2 and 1.6 or 1.2)
+   altarInteraction(model,b.Position,top,math.min(s.X*.45,7),math.min(s.Z*.45,7))
+   for _,part in ipairs(model:GetDescendants()) do
+    if part:IsA("BasePart") and part.Name~="MeditationSurface" then part.CanCollide=true end
+   end
+  end
  end
 end
 while true do
