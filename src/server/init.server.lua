@@ -482,6 +482,8 @@ for i,entry in ipairs(exhibits) do
  end
 end
 -- Player-owned, independent physical altars. Gallery exhibits remain inspection-only.
+local ServerStorage=game:GetService("ServerStorage")
+local installedTools=Instance.new("Folder"); installedTools.Name="InstalledAltarComponents"; installedTools.Parent=ServerStorage
 local altarRemote=Instance.new("RemoteEvent")
 altarRemote.Name="AuraAltarModify"; altarRemote.Parent=ReplicatedStorage
 local plotCounter=0
@@ -533,7 +535,7 @@ local function buildPersonalAltar(p,altarId,position)
  local foundationIndex=altarId==1 and 1 or 3
  local foundation=indexed[foundationIndex]
  if not foundation then model:Destroy(); return nil end
- local data={model=model,equipped={},inventory={},parts={}}
+ local data={model=model,equipped={},inventory={},tools={},parts={}}
  for slot,indices in ipairs(componentGroups[altarId]) do
   data.parts[slot]={}
   for _,index in ipairs(indices) do
@@ -578,9 +580,16 @@ altarRemote.OnServerEvent:Connect(function(p,action,altarId,slot)
  if action=="close" then return end
  if typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>5 then return end
  if action=="equip" and data.inventory[slot] and not data.equipped[slot] then
+  local tool=data.tools and data.tools[slot]
+  if not tool or (tool.Parent~=p:FindFirstChildOfClass("Backpack") and tool.Parent~=p.Character) then return end
+  local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+  if hum and tool.Parent==p.Character then hum:UnequipTools() end
+  tool.Parent=installedTools
   data.equipped[slot]=data.inventory[slot]
  elseif action=="unequip" and data.equipped[slot] then
   data.equipped[slot]=nil
+  local tool=data.tools and data.tools[slot]
+  if tool and tool.Parent then tool.Parent=p:FindFirstChildOfClass("Backpack") end
  else return end
  refreshVisuals(data)
  updateEquippedBonus(p)
@@ -602,29 +611,73 @@ altarAction.OnServerEvent:Connect(function(p,action,altarId)
  end
 end)
 local function spawnComponentPickup(p,altarId,slot,position)
+ local tool=Instance.new("Tool")
+ tool.Name="Altar "..altarId.." | Peça "..slot
+ tool.RequiresHandle=true; tool.CanBeDropped=false
+ tool:SetAttribute("AltarId",altarId)
+ tool:SetAttribute("ComponentSlot",slot)
+ tool:SetAttribute("Rarity","Comum")
+ tool:SetAttribute("AltarComponent",true)
+ tool.ToolTip="Componente do Altar "..altarId
  local part=Instance.new("Part")
- part.Name="Peça "..slot.." - Altar "..altarId
- part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
+ part.Name="Handle"; part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
  part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false
  part.Color=altarId==1 and Color3.fromRGB(167,106,255) or Color3.fromRGB(65,179,255)
  part.Position=position+Vector3.new((slot-3)*3,2,11)
- part.Parent=workspace
+ part.Parent=tool
+ tool.Parent=workspace
  local prompt=Instance.new("ProximityPrompt")
  prompt.ActionText="Coletar"; prompt.ObjectText="Peça "..slot.." | Altar "..altarId
  prompt.MaxActivationDistance=9; prompt.RequiresLineOfSight=false; prompt.Parent=part
  prompt.Triggered:Connect(function(who)
-  if who~=p then return end
+  if who~=p or tool.Parent~=workspace then return end
   local data=ownedAltars[p] and ownedAltars[p][altarId]
   local root=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
-  if not data or not root or (root.Position-part.Position).Magnitude>11 then return end
-  if not data.inventory[slot] then
-   data.inventory[slot]="Comum"
-   sendAltarState(p,altarId)
-  end
-  part:Destroy()
+  local bag=who:FindFirstChildOfClass("Backpack")
+  if not data or not root or not bag or (root.Position-part.Position).Magnitude>11 then return end
+  if data.inventory[slot] then return end
+  data.inventory[slot]="Comum"
+  data.tools[slot]=tool
+  prompt:Destroy()
+  part.Anchored=false; part.CanCollide=false
+  tool.Parent=bag
  end)
- return part
+ return tool
 end
+local componentDrop=Instance.new("RemoteEvent")
+componentDrop.Name="AuraComponentDrop"; componentDrop.Parent=ReplicatedStorage
+componentDrop.OnServerEvent:Connect(function(p,altarId,slot)
+ if typeof(altarId)~="number" or typeof(slot)~="number" or slot%1~=0 or slot<1 or slot>5 then return end
+ local data=ownedAltars[p] and ownedAltars[p][altarId]
+ if not data or data.equipped[slot] then return end
+ local tool=data.tools[slot]
+ local char=p.Character
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ if not tool or not root or not hum or hum.Health<=0 then return end
+ if tool.Parent~=char and tool.Parent~=p:FindFirstChildOfClass("Backpack") then return end
+ if tool.Parent==char then hum:UnequipTools() end
+ local part=tool:FindFirstChild("Handle")
+ if not part then return end
+ data.inventory[slot]=nil; data.tools[slot]=nil
+ part.Anchored=true
+ tool.Parent=workspace
+ part.CFrame=CFrame.new(root.Position+root.CFrame.LookVector*4)
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.ActionText="Coletar"; prompt.ObjectText=tool.Name; prompt.MaxActivationDistance=9
+ prompt.RequiresLineOfSight=false; prompt.Parent=part
+ prompt.Triggered:Connect(function(who)
+  if tool.Parent~=workspace or who~=p then return end
+  local whoRoot=who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+  local bag=who:FindFirstChildOfClass("Backpack")
+  if not whoRoot or not bag or (whoRoot.Position-part.Position).Magnitude>11 or data.inventory[slot] then return end
+  data.inventory[slot]=tool:GetAttribute("Rarity")
+  data.tools[slot]=tool
+  prompt:Destroy()
+  part.Anchored=false
+  tool.Parent=bag
+ end)
+end)
 local function createPlayerAltars(p)
  plotCounter+=1
  local origin=getPlotPosition(plotCounter)
