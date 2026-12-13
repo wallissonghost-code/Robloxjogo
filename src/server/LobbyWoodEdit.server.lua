@@ -7,8 +7,8 @@ local HttpService=game:GetService("HttpService")
 local remote=RS:FindFirstChild("LobbyWoodEdit") or Instance.new("RemoteFunction")
 remote.Name="LobbyWoodEdit";remote.Parent=RS
 local ASSET="LobbyAssetPreview_100153971169388"
-local STORE=DSS:GetDataStore("LobbyStallDeletedPartsV4")
-local BASE_DELETED=50
+local STORE=DSS:GetDataStore("LobbyStallFinal33PartsV5")
+local BASE_DELETED=0
 local initial=nil
 local state=nil
 local function permitted(p)
@@ -66,7 +66,7 @@ local function save()
  for id,yes in pairs(state.deleted) do if yes then table.insert(deleted,id) end end
  table.sort(deleted)
  local ok,err=pcall(function()
-  STORE:SetAsync("sharedCreatorLayout",{version=4,asset=100153971169388,deleted=deleted})
+  STORE:SetAsync("sharedCreatorLayout",{version=5,asset=100153971169388,deleted=deleted})
  end)
  return ok,err
 end
@@ -124,7 +124,7 @@ remote.OnServerInvoke=function(p,action,id)
  end
  return {error="Acao desconhecida."}
 end
--- Ensure the initial 50 parts are actually destroyed even before opening the editor.
+-- Initialize only the remaining 33 baked-in pieces before opening the editor.
 task.spawn(function()
  local model=workspace:WaitForChild(ASSET,60)
  if model then initialize() end
