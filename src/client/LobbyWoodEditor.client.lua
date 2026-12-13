@@ -55,7 +55,7 @@ local output=make("TextBox",exportFrame,{Position=UDim2.fromOffset(7,26),
  ClearTextOnFocus=false,TextEditable=true,Text="",Font=Enum.Font.Code,
  TextSize=11,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(30,47,64)})
 local exportClose=button(exportFrame,"FECHAR",UDim2.new(.5,-48,1,-35),UDim2.fromOffset(96,28))
-local highlight=make("Highlight",gui,{Enabled=false,FillColor=Color3.fromRGB(24,180,245),
+local highlight=make("Highlight",workspace.CurrentCamera,{Enabled=false,FillColor=Color3.fromRGB(24,180,245),
  FillTransparency=.73,OutlineColor=Color3.fromRGB(255,255,255),
  OutlineTransparency=0,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop})
 local selected=nil
