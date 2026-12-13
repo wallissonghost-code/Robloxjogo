@@ -384,14 +384,42 @@ local function closeAltar()
  previewWorld:ClearAllChildren(); previewModel=nil
 end
 altarClose.Activated:Connect(closeAltar)
+local function updateAltarSlotIcon(slot,row)
+ local old=row.button:FindFirstChild("ComponentIcon3D")
+ if old then old:Destroy() end
+ local source=previewParts[slot]
+ if not source or #source==0 then return end
+ local view=Instance.new("ViewportFrame")
+ view.Name="ComponentIcon3D"; view.BackgroundTransparency=1
+ view.Position=UDim2.fromOffset(3,5); view.Size=UDim2.fromOffset(52,35)
+ view.Ambient=Color3.fromRGB(180,190,210)
+ view.LightColor=Color3.new(1,1,1); view.LightDirection=Vector3.new(-1,-1,-1)
+ view.ZIndex=33; view.Parent=row.button
+ local world=Instance.new("WorldModel"); world.Parent=view
+ local model=Instance.new("Model"); model.Parent=world
+ for _,part in ipairs(source) do
+  local copy=part:Clone()
+  for _,child in ipairs(copy:GetDescendants()) do
+   if child:IsA("ParticleEmitter") or child:IsA("PointLight") or child:IsA("Highlight") or child:IsA("ProximityPrompt") or child:IsA("Script") or child:IsA("LocalScript") then child:Destroy() end
+  end
+  copy.Transparency=0; copy.Anchored=true; copy.CanCollide=false
+  copy.Parent=model
+ end
+ local box,size=model:GetBoundingBox()
+ local center=box.Position
+ model:PivotTo(CFrame.new(-center)*model:GetPivot())
+ local radius=math.max(size.X,size.Y,size.Z,.2)
+ local camera=Instance.new("Camera"); camera.FieldOfView=45; camera.Parent=view; view.CurrentCamera=camera
+ camera.CFrame=CFrame.lookAt(Vector3.new(radius*1.1,radius*.75,radius*1.9),Vector3.zero)
+end
 local slotInfo,slotAction
 local function makeSlot(slot)
  local x=384+((slot-1)%4)*64
  local y=94+math.floor((slot-1)/4)*62
  local button=make("TextButton",altarPanel,{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(58,56),Text="",BackgroundColor3=Color3.fromRGB(30,50,76),BorderSizePixel=0,ZIndex=32})
  round(button,7)
- local number=label(button,tostring(slot),18,UDim2.fromOffset(0,5),UDim2.fromOffset(58,24)); number.ZIndex=33
- local status=label(button,"Vazio",9,UDim2.fromOffset(0,31),UDim2.fromOffset(58,17)); status.ZIndex=33
+ local number=label(button,tostring(slot),10,UDim2.fromOffset(3,2),UDim2.fromOffset(16,14)); number.ZIndex=35; number.TextXAlignment=Enum.TextXAlignment.Left
+ local status=label(button,"Vazio",9,UDim2.fromOffset(0,40),UDim2.fromOffset(58,14)); status.ZIndex=35
  slotButtons[slot]={button=button,status=status}
  button.Activated:Connect(function()
   selectedSlot=slot
@@ -433,7 +461,10 @@ local function redrawAltar(altarId,inventory,equipped)
   row.button.BackgroundColor3=slot==selectedSlot and Color3.fromRGB(40,106,157) or Color3.fromRGB(30,50,76)
  end
  gridTitle.Text="COMPONENTES  ·  "..used.."/8"
- if changed or not previewModel then buildPreview(altarId) else refreshPreview() end
+ if changed or not previewModel then
+  buildPreview(altarId)
+  for slot,row in ipairs(slotButtons) do updateAltarSlotIcon(slot,row) end
+ else refreshPreview() end
  local rarity=currentEquipped[selectedSlot] or currentInventory[selectedSlot]
  local state=currentEquipped[selectedSlot] and "Equipada" or currentInventory[selectedSlot] and "Disponível" or "Não encontrada"
  slotInfo.Text="Peça "..selectedSlot.." · "..state..(rarity and (" · "..rarity) or "")
