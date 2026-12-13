@@ -270,12 +270,21 @@ RunService.RenderStepped:Connect(function()
 end)
 player.CharacterAdded:Connect(function() tapSerial+=1;lastTap=0;resetAim() end)
 
--- Procedural high-speed sprint while dashing (R6 and R15); restores default Animate afterwards.
+-- Dash sprint uses Motor6D.C0 rather than Transform.
+-- Roblox's default Animator can overwrite Transform every frame, while C0 offsets remain visible.
 local joints={}
+local originalC0={}
 local dashStart=0
 local wasDashing=false
-local function locateMotors(character)
+local function restorePose()
+ for motor,c0 in pairs(originalC0) do
+  if motor.Parent then motor.C0=c0 end
+ end
+ table.clear(originalC0)
  table.clear(joints)
+end
+local function locateMotors(character)
+ restorePose()
  local humanoid=character:FindFirstChildOfClass("Humanoid")
  if not humanoid then return end
  local r15=humanoid.RigType==Enum.HumanoidRigType.R15
@@ -287,14 +296,19 @@ local function locateMotors(character)
  for _,descendant in ipairs(character:GetDescendants()) do
   if descendant:IsA("Motor6D") then
    for key,motorName in pairs(targets) do
-    if descendant.Name==motorName then joints[key]=descendant end
+    if descendant.Name==motorName then
+     joints[key]=descendant
+     originalC0[descendant]=descendant.C0
+    end
    end
   end
  end
 end
-local function resetMotors()
- for _,motor in pairs(joints) do
-  if motor.Parent then motor.Transform=CFrame.identity end
+local function setJoint(key,offset)
+ local motor=joints[key]
+ if motor and motor.Parent then
+  local base=originalC0[motor]
+  if base then motor.C0=base*offset end
  end
 end
 local function dashAnimation()
@@ -304,34 +318,31 @@ local function dashAnimation()
  local now=workspace:GetServerTimeNow()
  local dashing=hum and hum.Health>0 and root and (os.clock()<visualUntil or (player:GetAttribute("DashUntil") or 0)>now)
  if not dashing then
-  if wasDashing then resetMotors() end
+  if wasDashing then restorePose() end
   wasDashing=false
   return
  end
  if not wasDashing then
-  dashStart=now
+  dashStart=os.clock()
   locateMotors(char)
  end
  wasDashing=true
- local grounded=math.abs(visualDirection.Y)<.5 and hum.FloorMaterial~=Enum.Material.Air
- local phase=(now-dashStart)*math.pi*17
+ -- Dash direction determines the running pose. FloorMaterial is unreliable while
+ -- the server moves HumanoidRootPart directly, so it must not suppress leg swings.
+ local horizontal=math.abs(visualDirection.Y)<.5
+ local phase=(os.clock()-dashStart)*math.pi*15
  local swing=math.sin(phase)
- local stride=grounded and .85 or .16
- local lean=grounded and .28 or .46
- local leftHip=joints.LeftHip
- local rightHip=joints.RightHip
- local leftShoulder=joints.LeftShoulder
- local rightShoulder=joints.RightShoulder
- if leftHip then leftHip.Transform=CFrame.Angles(stride*swing,0,0) end
- if rightHip then rightHip.Transform=CFrame.Angles(-stride*swing,0,0) end
- if leftShoulder then leftShoulder.Transform=CFrame.Angles(-.45-stride*swing,0,-.1) end
- if rightShoulder then rightShoulder.Transform=CFrame.Angles(-.45+stride*swing,0,.1) end
- if joints.Waist then joints.Waist.Transform=CFrame.Angles(-lean,0,0) end
+ local stride=horizontal and 1.05 or .16
+ local arm=horizontal and .9 or .2
+ setJoint("LeftHip",CFrame.Angles(stride*swing,0,0))
+ setJoint("RightHip",CFrame.Angles(-stride*swing,0,0))
+ setJoint("LeftShoulder",CFrame.Angles(-.3-arm*swing,0,-.12))
+ setJoint("RightShoulder",CFrame.Angles(-.3+arm*swing,0,.12))
+ setJoint("Waist",CFrame.Angles(horizontal and -.25 or -.08,0,0))
 end
--- Animator updates Motor6D.Transform after PreAnimation; apply pose in PreSimulation so it is not overwritten.
 RunService.PreSimulation:Connect(dashAnimation)
 player.CharacterAdded:Connect(function()
+ restorePose()
  wasDashing=false
  visualUntil=0
- table.clear(joints)
 end)
