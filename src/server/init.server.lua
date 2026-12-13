@@ -797,6 +797,7 @@ local function restoreProgress(p,saved)
       data.inventory[slot]=info.rarity
       data.tools[slot]=tool
       tool:SetAttribute("Rarity",info.rarity)
+      if part then decorateAltarPart(part,info.rarity,true) end
       if info.equipped then
        data.equipped[slot]=info.rarity
        tool.Parent=installedTools
