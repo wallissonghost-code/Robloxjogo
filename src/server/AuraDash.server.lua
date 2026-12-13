@@ -5,7 +5,7 @@ local RunService=game:GetService("RunService")
 local remote=Instance.new("RemoteFunction")
 remote.Name="AuraDash";remote.Parent=RS
 local DISTANCE=45
-local DURATION=.35
+local DURATION=.5
 local COOLDOWN=3
 local COST=5
 local last={}
@@ -46,10 +46,12 @@ remote.OnServerInvoke=function(p)
  local connection
  connection=RunService.Heartbeat:Connect(function(dt)
   if p.Character~=char or hum.Health<=0 or not root.Parent then
-   connection:Disconnect();busy[p]=nil;hum.AutoRotate=original;return
+   connection:Disconnect();busy[p]=nil;hum.AutoRotate=original;p:SetAttribute("DashUntil",0);return
   end
   elapsed=math.min(DURATION,elapsed+dt)
-  local desired=distance*(elapsed/DURATION)
+  local progress=elapsed/DURATION
+  local eased=progress*progress*(3-2*progress)
+  local desired=distance*eased
   local remaining=distanceAllowed(char,root,dir)
   local step=math.min(math.max(0,desired-(root.Position-start):Dot(dir)),remaining)
   if step>0 then
@@ -57,7 +59,7 @@ remote.OnServerInvoke=function(p)
   end
   root.AssemblyLinearVelocity=Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
   if elapsed>=DURATION or remaining<.15 then
-   connection:Disconnect();busy[p]=nil;hum.AutoRotate=original
+   connection:Disconnect();busy[p]=nil;hum.AutoRotate=original;p:SetAttribute("DashUntil",0)
   end
  end)
  return true
