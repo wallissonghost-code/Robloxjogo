@@ -39,7 +39,7 @@ local scroll=make("ScrollingFrame",frame,{Position=UDim2.fromOffset(5,25),
  ScrollBarThickness=3,ScrollingDirection=Enum.ScrollingDirection.X,CanvasSize=UDim2.fromOffset(0,0)})
 make("UIListLayout",scroll,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),
  SortOrder=Enum.SortOrder.LayoutOrder})
-local remove=button(frame,"EXCLUIR",UDim2.new(0,5,0,64),UDim2.new(.29,-6,0,32))
+local remove=button(frame,"DELETAR",UDim2.new(0,5,0,64),UDim2.new(.29,-6,0,32))
 local copy=button(frame,"COPIAR (ETAPA 2)",UDim2.new(.29,4,0,64),UDim2.new(.39,-6,0,32))
 local export=button(frame,"EXPORTAR",UDim2.new(.68,3,0,64),UDim2.new(.32,-8,0,32))
 copy.BackgroundTransparency=.65
@@ -68,15 +68,15 @@ local function refresh()
  for _,b in ipairs(buttons) do b:Destroy() end
  table.clear(buttons)
  for i,item in ipairs(entries) do
-  local b=button(scroll,tostring(i)..(item.hidden and " ✕" or ""),UDim2.fromOffset(0,0),UDim2.fromOffset(45,28))
+  local b=button(scroll,tostring(i),UDim2.fromOffset(0,0),UDim2.fromOffset(45,28))
   b.LayoutOrder=i
-  b.BackgroundColor3=item.hidden and Color3.fromRGB(100,52,53) or Color3.fromRGB(35,74,106)
+  b.BackgroundColor3=Color3.fromRGB(35,74,106)
   b.Activated:Connect(function()
    selected=i
    highlight.Adornee=item.instance
-   highlight.Enabled=not item.hidden
-   title.Text="PARTE "..i.." | "..item.name..(item.hidden and " (EXCLUIDA)" or "")
-   remove.Text=item.hidden and "RESTAURAR" or "EXCLUIR"
+   highlight.Enabled=true
+   title.Text="PARTE "..i.." | "..item.name
+   remove.Text="DELETAR"
    for j,other in ipairs(buttons) do other.BackgroundTransparency=j==i and 0 or .45 end
   end)
   table.insert(buttons,b)
@@ -102,10 +102,12 @@ end
 close.Activated:Connect(closeEditor)
 remove.Activated:Connect(function()
  if not selected then title.Text="Selecione uma parte primeiro";return end
- local r=invoke("visibility",selected)
+ local r=invoke("delete",selected)
  if r.error then title.Text=r.error;return end
+ selected=nil
+ highlight.Enabled=false
  refresh()
- title.Text="PARTE "..selected..(r.hidden and " excluida" or " restaurada")..(r.saved and " | SALVO" or " | NAO SALVO")
+ title.Text="Peca deletada | "..tostring(r.count).." restantes | Numeracao atualizada"
 end)
 copy.Activated:Connect(function()
  title.Text="COPIAR: proxima etapa. Primeiro remova as barracas extras."
