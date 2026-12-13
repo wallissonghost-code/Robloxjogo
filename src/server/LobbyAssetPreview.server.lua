@@ -116,5 +116,35 @@ if #parts==99 then
     end
 end
 
+-- Invisible server-side collision enclosure around the vendor's standing area.
+-- Keep it OUTSIDE the stall model so it never enters the 35-piece editor/catalog.
+local vendorBounds, vendorSize = preview:GetBoundingBox()
+local enclosure = Instance.new("Folder")
+enclosure.Name = "LobbyVendorCollision"
+enclosure.Parent = workspace
+local width = math.min(5, math.max(3, vendorSize.X * 0.45))
+local depth = math.min(4, math.max(2.5, vendorSize.Z * 0.40))
+local wallHeight = 5
+local wallThickness = 0.35
+local floorY = vendorBounds.Position.Y - vendorSize.Y / 2
+local cx, cz = vendorBounds.Position.X, vendorBounds.Position.Z
+local function makeBarrier(name, sx, sz, x, z)
+    local wall = Instance.new("Part")
+    wall.Name = name
+    wall.Size = Vector3.new(sx, wallHeight, sz)
+    wall.Position = Vector3.new(x, floorY + wallHeight / 2, z)
+    wall.Transparency = 1
+    wall.Anchored = true
+    wall.CanCollide = true
+    wall.CanTouch = false
+    wall.CanQuery = false
+    wall.CastShadow = false
+    wall.Parent = enclosure
+end
+makeBarrier("Front", width + wallThickness * 2, wallThickness, cx, cz - depth / 2)
+makeBarrier("Back", width + wallThickness * 2, wallThickness, cx, cz + depth / 2)
+makeBarrier("Left", wallThickness, depth, cx - width / 2, cz)
+makeBarrier("Right", wallThickness, depth, cx + width / 2, cz)
+
 -- The stall remains unchanged. A separate editor handles copying its existing wooden pieces.
 print("[LobbyAssetPreview] Asset " .. ASSET_ID .. " placed near spawn.")
