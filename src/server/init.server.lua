@@ -310,6 +310,16 @@ for i,entry in ipairs(exhibits) do
   local box,bounds=model:GetBoundingBox()
   local target=Vector3.new(x,bounds.Y/2+.02,-38)
   model:PivotTo(model:GetPivot()+target-box.Position)
+  -- Keep only the nine structural pieces of Altar 1; later indices are lettering.
+  if entry[1]==76722373571113 then
+   local indexed=indexModel(model)
+   for index,part in ipairs(indexed) do part:SetAttribute("InspectIndex",index) end
+   for index=10,#indexed do
+    local part=indexed[index]
+    if part then part:Destroy() end
+   end
+   print("[Altar 1] retained parts 1-9; removed",math.max(0,#indexed-9),"lettering parts")
+  end
   -- Preserve the original inspector numbering and remove the confirmed Altar 2 pieces.
   -- Index after positioning/scaling, matching the earlier inspector's ordering.
   if entry[1]==98026298493274 then
