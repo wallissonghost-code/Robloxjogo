@@ -276,6 +276,8 @@ Players.PlayerRemoving:Connect(function(p) release(p,p.Character) end)
 local meditating={}
 local ownedAltars={}
 local activeAltar={}
+local personalMeditate={}
+local altarAction=Instance.new("RemoteEvent"); altarAction.Name="AuraAltarAction"; altarAction.Parent=ReplicatedStorage
 local meditationRemote=Instance.new("RemoteEvent"); meditationRemote.Name="AuraMeditation"; meditationRemote.Parent=ReplicatedStorage
 meditationRemote.OnServerEvent:Connect(function(p,action)
  local state=meditating[p]; if action=="exit" and state and state.stop then state.stop(p) end
@@ -287,11 +289,12 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
  platform.CanCollide=true; platform.Parent=model
  local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar"; prompt.ObjectText=model.Name
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
+ if owner then prompt.Enabled=false end
  local occupant
  if owner then
   local modifyPrompt=Instance.new("ProximityPrompt")
   modifyPrompt.Name="ModifyAltarPrompt"; modifyPrompt.ActionText="Modificar"; modifyPrompt.ObjectText=model.Name
-  modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false; modifyPrompt.Parent=platform
+  modifyPrompt.MaxActivationDistance=12; modifyPrompt.RequiresLineOfSight=false; modifyPrompt.Enabled=false; modifyPrompt.Parent=platform
   modifyPrompt.Triggered:Connect(function(p)
    if p~=owner or meditating[p] or (p.Character and p.Character:FindFirstChild("HumanoidRootPart") and (p.Character.HumanoidRootPart.Position-platform.Position).Magnitude>14) then return end
    if modifyCallback then modifyCallback(p,model,platform) end
@@ -306,9 +309,9 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
   if state.aura then state.aura:Destroy() end
   if state.death then state.death:Disconnect() end
  end
- prompt.Triggered:Connect(function(p)
+ local function startMeditation(p)
   if occupant==p then stop(p); return end
-  if (owner and p~=owner) or occupant or meditating[p] or held[p] then return end
+  if (owner and p~=owner) or occupant or meditating[p] then return end
   local char=p.Character; local root=char and char:FindFirstChild("HumanoidRootPart")
   local hum=char and char:FindFirstChildOfClass("Humanoid")
   if not root or not hum or hum.Health<=0 or (root.Position-platform.Position).Magnitude>14 then return end
@@ -344,7 +347,9 @@ local function altarInteraction(model,center,top,width,depth,owner,modifyCallbac
    end
    stop(p)
   end)
- end)
+ end
+ prompt.Triggered:Connect(startMeditation)
+ if owner then personalMeditate[owner]=personalMeditate[owner] or {}; personalMeditate[owner][model:GetAttribute("AltarId")]=startMeditation end
  Players.PlayerRemoving:Connect(stop)
 end
 
@@ -581,6 +586,21 @@ altarRemote.OnServerEvent:Connect(function(p,action,altarId,slot)
  updateEquippedBonus(p)
  sendAltarState(p,altarId)
 end)
+altarAction.OnServerEvent:Connect(function(p,action,altarId)
+ if (action~="meditate" and action~="modify") or (altarId~=1 and altarId~=2) then return end
+ local data=ownedAltars[p] and ownedAltars[p][altarId]
+ if not data or not data.model or not data.model.Parent then return end
+ local char=p.Character
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ if not root or not hum or hum.Health<=0 or (root.Position-data.model:GetPivot().Position).Magnitude>14 then return end
+ if action=="meditate" then
+  local start=personalMeditate[p] and personalMeditate[p][altarId]
+  if start then start(p) end
+ elseif not meditating[p] then
+  sendAltarState(p,altarId)
+ end
+end)
 local function spawnComponentPickup(p,altarId,slot,position)
  local part=Instance.new("Part")
  part.Name="Peça "..slot.." - Altar "..altarId
@@ -634,6 +654,7 @@ Players.PlayerRemoving:Connect(function(p)
   end
  end
  ownedAltars[p]=nil
+ personalMeditate[p]=nil
  activeAltar[p]=nil
 end)
 while true do
