@@ -48,7 +48,7 @@ end
 local function describe(part)
  local rx,ry,rz=part.CFrame:ToOrientation()
  return {x=part.Position.X,y=part.Position.Y,z=part.Position.Z,
-  rx=math.deg(rx),ry=math.deg(ry),rz=math.deg(rz)}
+  rx=math.deg(rx),ry=math.deg(ry),rz=math.deg(rz),sx=part.Size.X,sy=part.Size.Y,sz=part.Size.Z,id=part:GetAttribute("WoodEditId"),name=part.Name}
 end
 remote.OnServerInvoke=function(p,action,id,data)
  if not permitted(p) then return {error="Editor reservado ao criador."} end
@@ -106,6 +106,11 @@ remote.OnServerInvoke=function(p,action,id,data)
   placed[p.UserId]=clone
   return {part=describe(clone)}
  end
+ if action=="getLast" then
+  local part=placed[p.UserId]
+  if not part or part.Parent~=folder then return {error="Coloque uma madeira primeiro."} end
+  return {part=describe(part)}
+ end
  if action=="rotateTool" then
   local part=placed[p.UserId]
   if not part or part.Parent~=folder then return {error="Coloque uma madeira primeiro."} end
@@ -121,7 +126,8 @@ remote.OnServerInvoke=function(p,action,id,data)
  if action=="moveLast" then
   local part=placed[p.UserId]
   if not part or part.Parent~=folder then return {error="Coloque uma madeira primeiro."} end
-  if typeof(data)~="Vector3" or data.Magnitude>2 then return {error="Movimento invalido."} end
+  if typeof(data)~="Vector3" or data.Magnitude>2 or data.Magnitude<0.001 then return {error="Movimento invalido."} end
+  if not near(p,part.Position+data,45) then return {error="Aproxime-se da construcao."} end
   part.CFrame=part.CFrame+data
   return {part=describe(part)}
  end
