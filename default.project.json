@@ -1,16 +1,16 @@
 {
-  "name": "MundialWar",
+  "name": "RobloxGame",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "MundialWarShared": {
+      "Shared": {
         "$path": "src/shared"
       }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "MundialWar": {
+      "GameServer": {
         "$path": "src/server"
       }
     },
@@ -18,7 +18,7 @@
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "MundialWar": {
+        "GameClient": {
           "$path": "src/client"
         }
       }
@@ -26,13 +26,46 @@
     "Players": {
       "$className": "Players",
       "$properties": {
-        "CharacterAutoLoads": false
+        "CharacterAutoLoads": true
       }
     },
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": false
+      },
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            512,
+            1,
+            512
+          ],
+          "Position": [
+            0,
+            -0.5,
+            0
+          ]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            6,
+            1,
+            6
+          ],
+          "Position": [
+            0,
+            0.5,
+            0
+          ],
+          "Neutral": true
+        }
       }
     }
   }
