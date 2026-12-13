@@ -270,79 +270,60 @@ RunService.RenderStepped:Connect(function()
 end)
 player.CharacterAdded:Connect(function() tapSerial+=1;lastTap=0;resetAim() end)
 
--- Dash sprint uses Motor6D.C0 rather than Transform.
--- Roblox's default Animator can overwrite Transform every frame, while C0 offsets remain visible.
-local joints={}
-local originalC0={}
-local dashStart=0
-local wasDashing=false
-local function restorePose()
- for motor,c0 in pairs(originalC0) do
-  if motor.Parent then motor.C0=c0 end
+-- Play a real Roblox running animation instead of procedural joint offsets.
+-- Moving HumanoidRootPart by CFrame does not drive the default Animate walk/run state.
+local sprintTrack=nil
+local sprintCharacter=nil
+local function stopSprint()
+ if sprintTrack then
+  pcall(function() sprintTrack:Stop(.08) end)
+  pcall(function() sprintTrack:Destroy() end)
+  sprintTrack=nil
  end
- table.clear(originalC0)
- table.clear(joints)
+ sprintCharacter=nil
 end
-local function locateMotors(character)
- restorePose()
- local humanoid=character:FindFirstChildOfClass("Humanoid")
- if not humanoid then return end
- local r15=humanoid.RigType==Enum.HumanoidRigType.R15
- local targets=r15 and {
-  LeftHip="LeftHip",RightHip="RightHip",LeftShoulder="LeftShoulder",RightShoulder="RightShoulder",Waist="Waist"
- } or {
-  LeftHip="Left Hip",RightHip="Right Hip",LeftShoulder="Left Shoulder",RightShoulder="Right Shoulder"
- }
- for _,descendant in ipairs(character:GetDescendants()) do
-  if descendant:IsA("Motor6D") then
-   for key,motorName in pairs(targets) do
-    if descendant.Name==motorName then
-     joints[key]=descendant
-     originalC0[descendant]=descendant.C0
-    end
-   end
-  end
+local function startSprint(character,humanoid)
+ stopSprint()
+ local animator=humanoid:FindFirstChildOfClass("Animator")
+ if not animator then
+  animator=Instance.new("Animator")
+  animator.Parent=humanoid
  end
-end
-local function setJoint(key,offset)
- local motor=joints[key]
- if motor and motor.Parent then
-  local base=originalC0[motor]
-  if base then motor.C0=base*offset end
- end
-end
-local function dashAnimation()
- local char=player.Character
- local hum=char and char:FindFirstChildOfClass("Humanoid")
- local root=char and char:FindFirstChild("HumanoidRootPart")
- local now=workspace:GetServerTimeNow()
- local dashing=hum and hum.Health>0 and root and (os.clock()<visualUntil or (player:GetAttribute("DashUntil") or 0)>now)
- if not dashing then
-  if wasDashing then restorePose() end
-  wasDashing=false
+ local animation=Instance.new("Animation")
+ -- Roblox standard R15 run and R6 run clips, selected for the avatar rig.
+ animation.AnimationId=humanoid.RigType==Enum.HumanoidRigType.R15
+  and "rbxassetid://507767714" or "rbxassetid://180426354"
+ local ok,track=pcall(function() return animator:LoadAnimation(animation) end)
+ animation:Destroy()
+ if not ok or not track then
+  warn("[AuraDash] Could not load sprint animation:",track)
   return
  end
- if not wasDashing then
-  dashStart=os.clock()
-  locateMotors(char)
- end
- wasDashing=true
- -- Dash direction determines the running pose. FloorMaterial is unreliable while
- -- the server moves HumanoidRootPart directly, so it must not suppress leg swings.
- local horizontal=math.abs(visualDirection.Y)<.5
- local phase=(os.clock()-dashStart)*math.pi*15
- local swing=math.sin(phase)
- local stride=horizontal and 1.05 or .16
- local arm=horizontal and .9 or .2
- setJoint("LeftHip",CFrame.Angles(stride*swing,0,0))
- setJoint("RightHip",CFrame.Angles(-stride*swing,0,0))
- setJoint("LeftShoulder",CFrame.Angles(-.3-arm*swing,0,-.12))
- setJoint("RightShoulder",CFrame.Angles(-.3+arm*swing,0,.12))
- setJoint("Waist",CFrame.Angles(horizontal and -.25 or -.08,0,0))
+ sprintTrack=track
+ sprintCharacter=character
+ track.Priority=Enum.AnimationPriority.Action4
+ track.Looped=true
+ track:Play(.06,1,1.8)
 end
-RunService.PreSimulation:Connect(dashAnimation)
+local sprintActive=false
+RunService.Heartbeat:Connect(function()
+ local character=player.Character
+ local hum=character and character:FindFirstChildOfClass("Humanoid")
+ local now=workspace:GetServerTimeNow()
+ local active=hum and hum.Health>0 and math.abs(visualDirection.Y)<.5
+  and (os.clock()<visualUntil or (player:GetAttribute("DashUntil") or 0)>now)
+ if active then
+  if not sprintActive or sprintCharacter~=character or not sprintTrack then
+   startSprint(character,hum)
+  end
+  sprintActive=true
+ elseif sprintActive then
+  sprintActive=false
+  stopSprint()
+ end
+end)
 player.CharacterAdded:Connect(function()
- restorePose()
- wasDashing=false
+ sprintActive=false
+ stopSprint()
  visualUntil=0
 end)
