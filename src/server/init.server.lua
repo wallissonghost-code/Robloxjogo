@@ -184,7 +184,11 @@ local function place(rec,pos,natural)
  clearOwner(rec)
  rec.natural=natural
  rec.root.Anchored=true
- for _,part in ipairs(rec.tool:GetDescendants()) do if part:IsA("BasePart") and part~=rec.root then part.CanCollide=true end end
+ for _,part in ipairs(rec.tool:GetDescendants()) do
+  if part:IsA("BasePart") then
+   part.CanCollide=false; part.CanTouch=false; part.Massless=true
+  end
+ end
  rec.tool.Parent=workspace
  rec.root.CFrame=CFrame.new(ground(pos))
  rec.prompt.Enabled=true
@@ -519,7 +523,8 @@ local function refreshVisuals(data)
   for _,part in ipairs(parts) do
    if part.Parent then
     part.Transparency=active and (part:GetAttribute("OriginalTransparency") or 0) or 1
-    part.CanCollide=active
+    part.CanCollide=false -- Visual altar components must never trap the character.
+    part.CanTouch=false
     part.CanQuery=active
    end
   end
@@ -630,7 +635,7 @@ local function spawnComponentPickup(p,altarId,slot,position)
  tool.ToolTip="Componente do Altar "..altarId
  local part=Instance.new("Part")
  part.Name="Handle"; part.Shape=Enum.PartType.Ball; part.Material=Enum.Material.Neon
- part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false
+ part.Size=Vector3.new(1.4,1.4,1.4); part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
  part.Color=altarId==1 and Color3.fromRGB(167,106,255) or Color3.fromRGB(65,179,255)
  part.Position=position+Vector3.new((slot-3)*3,2,11)
  part.Parent=tool
@@ -648,7 +653,7 @@ local function spawnComponentPickup(p,altarId,slot,position)
   data.inventory[slot]="Comum"
   data.tools[slot]=tool
   prompt:Destroy()
-  part.Anchored=false; part.CanCollide=false
+  part.Anchored=false; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
   tool.Parent=bag
  end)
  return tool
@@ -669,7 +674,7 @@ componentDrop.OnServerEvent:Connect(function(p,altarId,slot)
  local part=tool:FindFirstChild("Handle")
  if not part then return end
  data.inventory[slot]=nil; data.tools[slot]=nil
- part.Anchored=true
+ part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
  tool.Parent=workspace
  part.CFrame=CFrame.new(root.Position+root.CFrame.LookVector*4)
  local prompt=Instance.new("ProximityPrompt")
@@ -683,7 +688,7 @@ componentDrop.OnServerEvent:Connect(function(p,altarId,slot)
   data.inventory[slot]=tool:GetAttribute("Rarity")
   data.tools[slot]=tool
   prompt:Destroy()
-  part.Anchored=false
+  part.Anchored=false; part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
   tool.Parent=bag
  end)
 end)
