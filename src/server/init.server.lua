@@ -85,6 +85,7 @@ local function place(rec,pos,natural)
  clearOwner(rec)
  rec.natural=natural
  rec.root.Anchored=true
+ for _,part in ipairs(rec.tool:GetDescendants()) do if part:IsA("BasePart") and part~=rec.root then part.CanCollide=true end end
  rec.tool.Parent=workspace
  rec.root.CFrame=CFrame.new(ground(pos))
  rec.prompt.Enabled=true
@@ -142,7 +143,9 @@ local function spawnItem(tier,index,template,assetId,displayName,testPos)
   local hum=c and c:FindFirstChildOfClass("Humanoid"); local bag=p:FindFirstChildOfClass("Backpack")
   if not hrp or not hum or hum.Health<=0 or not bag or (hrp.Position-root.Position).Magnitude>12 then return end
   rec.owner=p; held[p]=rec; rec.natural=false; rec.expires=nil
-  prompt.Enabled=false; tag.Enabled=false; tool.Parent=bag; root.Anchored=false
+  prompt.Enabled=false; tag.Enabled=false
+  for _,part in ipairs(tool:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide=false end end
+  tool.Parent=bag; root.Anchored=false
   p:SetAttribute("SakuraOwned",true); p:SetAttribute("SakuraEquipped",false); p:SetAttribute("SakuraRarity",tier.name); p:SetAttribute("ItemTexture",tool.TextureId)
   rec.death=hum.Died:Connect(function() if rec.owner==p then place(rec,hrp.Position,false) end end)
  end)
@@ -172,17 +175,21 @@ Players.PlayerAdded:Connect(watch)
 for _,p in ipairs(Players:GetPlayers()) do watch(p) end
 Players.PlayerRemoving:Connect(function(p) release(p,p.Character) end)
 local meditating={}
+local meditationRemote=Instance.new("RemoteEvent"); meditationRemote.Name="AuraMeditation"; meditationRemote.Parent=ReplicatedStorage
+meditationRemote.OnServerEvent:Connect(function(p,action)
+ local state=meditating[p]; if action=="exit" and state and state.stop then state.stop(p) end
+end)
 local function altarInteraction(model,center,top,width,depth)
  local platform=Instance.new("Part")
  platform.Name="MeditationSurface"; platform.Anchored=true; platform.Transparency=1
  platform.Size=Vector3.new(width,.25,depth); platform.Position=Vector3.new(center.X,top-.125,center.Z)
  platform.CanCollide=true; platform.Parent=model
- local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar / Sair"; prompt.ObjectText=model.Name
+ local prompt=Instance.new("ProximityPrompt"); prompt.ActionText="Meditar"; prompt.ObjectText=model.Name
  prompt.MaxActivationDistance=12; prompt.RequiresLineOfSight=false; prompt.Parent=platform
  local occupant
  local function stop(p)
   local state=meditating[p]; if not state or state.platform~=platform then return end
-  meditating[p]=nil; occupant=nil
+  meditating[p]=nil; occupant=nil; prompt.Enabled=true; p:SetAttribute("Meditating",false)
   if state.root.Parent then state.root.Anchored=state.anchored end
   if state.hum.Parent then state.hum.AutoRotate=state.rotate; state.hum.Sit=false end
   if state.aura then state.aura:Destroy() end
@@ -196,7 +203,7 @@ local function altarInteraction(model,center,top,width,depth)
   if not root or not hum or hum.Health<=0 or (root.Position-platform.Position).Magnitude>14 then return end
   occupant=p
   local state={platform=platform,root=root,hum=hum,anchored=root.Anchored,rotate=hum.AutoRotate}
-  meditating[p]=state
+  meditating[p]=state; state.stop=stop; prompt.Enabled=false; p:SetAttribute("Meditating",true)
   root.Anchored=true; hum.AutoRotate=false; hum.Sit=true
   local base=CFrame.new(center.X,top+hum.HipHeight+root.Size.Y/2+1.5,center.Z)
   root.CFrame=base
@@ -238,6 +245,9 @@ for i,entry in ipairs(exhibits) do
   model:PivotTo(model:GetPivot()+target-box.Position)
   model.Parent=gallery
   spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
+  for _,part in ipairs(model:GetDescendants()) do
+   if part:IsA("BasePart") then part.CanCollide=true; part.CanQuery=true end
+  end
   if i==2 or i==3 then
    local b,s=model:GetBoundingBox()
    local top=b.Position.Y-s.Y/2+(i==2 and 1.6 or 1.2)
