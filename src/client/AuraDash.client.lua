@@ -18,7 +18,11 @@ local holding=false
 local pending=false
 local drag=Vector2.zero
 local touchInput=nil
-local activeTouchId=nil
+local lastTap=0
+local tapSerial=0
+local canceling=false
+local moved=false
+local startPos=nil
 local preview=Instance.new("Folder")
 preview.Name="LocalDashTrajectory";preview.Parent=workspace.CurrentCamera
 local dots={}
@@ -66,37 +70,32 @@ local function eligible()
  and workspace:GetServerTimeNow()>=nextReady and not pending
 end
 local function forwardRight()
+ local camera=workspace.CurrentCamera
  local char=player.Character
  local root=char and char:FindFirstChild("HumanoidRootPart")
  if not root then return nil end
- local v=root.CFrame.LookVector
+ local v=camera and camera.CFrame.LookVector or root.CFrame.LookVector
  local forward=Vector3.new(v.X,0,v.Z)
- if forward.Magnitude<.01 then return nil end
+ if forward.Magnitude<.01 then
+  local look=root.CFrame.LookVector
+  forward=Vector3.new(look.X,0,look.Z)
+ end
+ if forward.Magnitude<.01 then forward=Vector3.new(0,0,-1) end
  forward=forward.Unit
  return forward,Vector3.new(-forward.Z,0,forward.X)
 end
 local function selectedDirection()
  local forward,right=forwardRight()
  if not forward then return nil end
- local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
  if UIS.KeyboardEnabled and not UIS.TouchEnabled then
   if UIS:IsKeyDown(Enum.KeyCode.Space) then return Vector3.yAxis end
-  if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl) then
-   return hum and hum.FloorMaterial==Enum.Material.Air and -Vector3.yAxis or forward
-  end
   local x=(UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
   local z=(UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)-(UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
   local move=right*x+forward*z
   return move.Magnitude>.1 and move.Unit or forward
  end
- if drag.Magnitude<.2 then return forward end
- local x,y=drag.X,drag.Y
- if math.abs(y)>.72 and math.abs(y)>math.abs(x)*1.3 then
-  if y<0 then return Vector3.yAxis end
-  if hum and hum.FloorMaterial==Enum.Material.Air then return -Vector3.yAxis end
-  return -forward
- end
- local move=right*x+forward*(-y)
+ if drag.Magnitude<.15 then return forward end
+ local move=right*drag.X+forward*(-drag.Y)
  return move.Magnitude>.1 and move.Unit or forward
 end
 local function rangeFor(dir,forward)
@@ -122,9 +121,9 @@ local function hide()
  for _,dot in ipairs(dots) do dot.Transparency=1 end
  endpoint.Transparency=1
 end
-local function execute()
+local function execute(forcedDirection)
  if not eligible() then return end
- local dir=selectedDirection()
+ local dir=forcedDirection or selectedDirection()
  if not dir then return end
  pending=true
  nextReady=workspace:GetServerTimeNow()+COOLDOWN
@@ -138,35 +137,115 @@ local function execute()
   pending=false
  end)
 end
-local function start()
- if eligible() then holding=true end
+-- Cancel is shown only while aiming, separated above the joystick.
+local cancelButton=Instance.new("Frame")
+cancelButton.Name="CancelDash";cancelButton.AnchorPoint=Vector2.new(.5,1)
+cancelButton.Position=UDim2.new(1,-71,1,-255)
+cancelButton.Size=UDim2.fromOffset(72,54)
+cancelButton.BackgroundColor3=Color3.fromRGB(76,32,45)
+cancelButton.BorderSizePixel=0;cancelButton.Visible=false;cancelButton.Parent=screen
+local cancelCorner=Instance.new("UICorner")
+cancelCorner.CornerRadius=UDim.new(0,14);cancelCorner.Parent=cancelButton
+local cancelStroke=Instance.new("UIStroke")
+cancelStroke.Color=Color3.fromRGB(219,91,111);cancelStroke.Thickness=1.5;cancelStroke.Parent=cancelButton
+local cancelText=Instance.new("TextLabel")
+cancelText.BackgroundTransparency=1;cancelText.Size=UDim2.fromScale(1,1)
+cancelText.Text="X\\nCANCELAR";cancelText.Font=Enum.Font.GothamBold
+cancelText.TextSize=12;cancelText.TextColor3=Color3.fromRGB(255,195,201)
+cancelText.Parent=cancelButton
+local function overCancel(position)
+ local p=cancelButton.AbsolutePosition
+ local s=cancelButton.AbsoluteSize
+ local x,y=position.X,position.Y
+ return x>=p.X-10 and x<=p.X+s.X+10 and y>=p.Y-10 and y<=p.Y+s.Y+10
 end
-local function finish()
- if holding then holding=false;execute() end
- drag=Vector2.zero
+local function resetAim()
+ holding=false;touchInput=nil;drag=Vector2.zero;canceling=false;moved=false;startPos=nil
  knob.Position=UDim2.fromScale(.5,.5)
+ cancelButton.Visible=false
+ hide()
+end
+local function start()
+ if not eligible() then return false end
+ holding=true
+ cancelButton.Visible=UIS.TouchEnabled
+ return true
 end
 local function updateDrag(position)
+ if not holding then return end
+ if startPos and (Vector2.new(position.X,position.Y)-startPos).Magnitude>14 then moved=true end
+ canceling=overCancel(position)
+ if canceling then
+  cancelButton.BackgroundColor3=Color3.fromRGB(163,42,62)
+  cancelStroke.Thickness=3
+  hide()
+  return
+ end
+ cancelButton.BackgroundColor3=Color3.fromRGB(76,32,45)
+ cancelStroke.Thickness=1.5
  local center=button.AbsolutePosition+button.AbsoluteSize*.5
  local offset=Vector2.new(position.X-center.X,position.Y-center.Y)
- drag=offset/40
+ drag=offset/45
  if drag.Magnitude>1 then drag=drag.Unit end
- knob.Position=UDim2.new(.5,drag.X*22,.5,drag.Y*22)
+ knob.Position=UDim2.new(.5,drag.X*24,.5,drag.Y*24)
+end
+local function finish(position)
+ if not holding then return end
+ if position then updateDrag(position) end
+ if canceling then
+  lastTap=0;tapSerial+=1;resetAim();return
+ end
+ local direction=selectedDirection()
+ local isTap=not moved
+ resetAim()
+ if not isTap then
+  lastTap=0;tapSerial+=1
+  execute(direction)
+  return
+ end
+ local now=os.clock()
+ if now-lastTap<=.32 then
+  lastTap=0;tapSerial+=1
+  execute(Vector3.yAxis)
+ else
+  lastTap=now;tapSerial+=1
+  local serial=tapSerial
+  task.delay(.32,function()
+   if tapSerial==serial and lastTap==now then
+    lastTap=0
+    execute(direction)
+   end
+  end)
+ end
 end
 button.InputBegan:Connect(function(input)
  if input.UserInputType==Enum.UserInputType.Touch then
-  if not touchInput and eligible() then touchInput=input;activeTouchId=input;start();updateDrag(input.Position) end
- elseif input.UserInputType==Enum.UserInputType.MouseButton1 then start() end
+  if not touchInput and start() then
+   touchInput=input
+   startPos=Vector2.new(input.Position.X,input.Position.Y)
+   updateDrag(input.Position)
+  end
+ elseif input.UserInputType==Enum.UserInputType.MouseButton1 then
+  if start() then
+   startPos=Vector2.new(input.Position.X,input.Position.Y)
+   updateDrag(input.Position)
+  end
+ end
 end)
 UIS.InputChanged:Connect(function(input)
- if holding and touchInput and input.UserInputType==Enum.UserInputType.Touch then
-  if input==touchInput then updateDrag(input.Position) end
+ if holding and (input==touchInput or (not touchInput and input.UserInputType==Enum.UserInputType.MouseMovement)) then
+  updateDrag(input.Position)
  end
 end)
 UIS.InputEnded:Connect(function(input)
- if touchInput==input then finish();touchInput=nil;activeTouchId=nil
- elseif input.UserInputType==Enum.UserInputType.MouseButton1 and holding then finish()
- elseif input.KeyCode==Enum.KeyCode.Q then finish() end
+ if touchInput==input then
+  finish(input.Position)
+ elseif not touchInput and input.UserInputType==Enum.UserInputType.MouseButton1 and holding then
+  finish(input.Position)
+ elseif input.KeyCode==Enum.KeyCode.Q and holding then
+  local dir=selectedDirection()
+  resetAim();execute(dir)
+ end
 end)
 UIS.InputBegan:Connect(function(input,processed)
  if not processed and input.KeyCode==Enum.KeyCode.Q then start() end
@@ -175,7 +254,7 @@ RunService.RenderStepped:Connect(function()
  local remain=math.max(0,nextReady-workspace:GetServerTimeNow())
  cooldownLabel.Text=remain>.05 and string.format("%.1f",remain) or ""
  button.BackgroundColor3=remain>.05 and Color3.fromRGB(38,48,61) or Color3.fromRGB(17,43,66)
- if not holding or not eligible() then hide();return end
+ if not holding or not eligible() or canceling then hide();return end
  local origin,dir,dist=aim()
  if not origin then hide();return end
  for i,dot in ipairs(dots) do
@@ -189,7 +268,7 @@ RunService.RenderStepped:Connect(function()
  endpoint.Transparency=dist>=3 and .1 or 1
  if dist>=3 then endpoint.Position=origin+dir*dist-Vector3.new(0,2.1,0) end
 end)
-player.CharacterAdded:Connect(function() holding=false;touchInput=nil;activeTouchId=nil;drag=Vector2.zero;hide() end)
+player.CharacterAdded:Connect(function() tapSerial+=1;lastTap=0;resetAim() end)
 
 -- Procedural high-speed sprint while dashing (R6 and R15); restores default Animate afterwards.
 local joints={}
