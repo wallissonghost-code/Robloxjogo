@@ -25,9 +25,9 @@ local function invoke(action,id)
  return r or {error="Sem resposta."}
 end
 local frame=make("Frame",gui,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,106),
- Size=UDim2.new(.76,0,0,103),BackgroundColor3=Color3.fromRGB(17,30,44),
+ Size=UDim2.new(.76,0,0,156),BackgroundColor3=Color3.fromRGB(17,30,44),
  BackgroundTransparency=.18,Visible=false})
-make("UISizeConstraint",frame,{MaxSize=Vector2.new(570,103)})
+make("UISizeConstraint",frame,{MaxSize=Vector2.new(570,156)})
 make("UICorner",frame,{CornerRadius=UDim.new(0,10)})
 local title=make("TextLabel",frame,{Position=UDim2.fromOffset(8,3),
  Size=UDim2.new(1,-80,0,19),BackgroundTransparency=1,
@@ -40,9 +40,16 @@ local scroll=make("ScrollingFrame",frame,{Position=UDim2.fromOffset(5,25),
 make("UIListLayout",scroll,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,4),
  SortOrder=Enum.SortOrder.LayoutOrder})
 local remove=button(frame,"DELETAR",UDim2.new(0,5,0,64),UDim2.new(.29,-6,0,32))
-local copy=button(frame,"COPIAR (ETAPA 2)",UDim2.new(.29,4,0,64),UDim2.new(.39,-6,0,32))
+local copy=button(frame,"COPIAR",UDim2.new(.29,4,0,64),UDim2.new(.39,-6,0,32))
 local export=button(frame,"EXPORTAR",UDim2.new(.68,3,0,64),UDim2.new(.32,-8,0,32))
-copy.BackgroundTransparency=.65
+copy.BackgroundTransparency=.25
+local step=1
+local stepButton=button(frame,"PASSO: 1",UDim2.new(0,5,0,105),UDim2.new(.2,-6,0,32))
+local moveButtons={}
+local directions={{"X-",{-1,0,0}},{"X+",{1,0,0}},{"Y-",{0,-1,0}},{"Y+",{0,1,0}},{"Z-",{0,0,-1}},{"Z+",{0,0,1}}}
+for i,dir in ipairs(directions) do
+ moveButtons[i]=button(frame,dir[1],UDim2.new(.2+(i-1)*.133,0,0,105),UDim2.new(.13,-2,0,32))
+end
 local exportFrame=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
  Size=UDim2.new(.85,0,0,145),BackgroundColor3=Color3.fromRGB(15,29,43),Visible=false})
 make("UISizeConstraint",exportFrame,{MaxSize=Vector2.new(590,145)})
@@ -85,7 +92,7 @@ local function refresh()
  if selected and entries[selected] then
   local item=entries[selected]
   highlight.Adornee=item.instance;highlight.Enabled=not item.hidden
-  remove.Text=item.hidden and "RESTAURAR" or "EXCLUIR"
+  remove.Text="DELETAR"
  else
   highlight.Enabled=false
  end
@@ -110,8 +117,26 @@ remove.Activated:Connect(function()
  title.Text="Peca deletada | "..tostring(r.count).." restantes | Numeracao atualizada"
 end)
 copy.Activated:Connect(function()
- title.Text="COPIAR: proxima etapa. Primeiro remova as barracas extras."
+ if not selected then title.Text="Selecione uma parte para copiar";return end
+ local r=invoke("copy",selected)
+ if r.error then title.Text=r.error;return end
+ selected=r.id
+ refresh()
+ title.Text="COPIA CRIADA | Parte "..tostring(selected).." | Use X Y Z para mover"
 end)
+stepButton.Activated:Connect(function()
+ if step==1 then step=.25 elseif step==.25 then step=2 else step=1 end
+ stepButton.Text="PASSO: "..tostring(step)
+end)
+for i,dir in ipairs(directions) do
+ moveButtons[i].Activated:Connect(function()
+  if not selected then title.Text="Selecione uma copia para mover";return end
+  local d=dir[2]
+  local r=invoke("move",{index=selected,delta={d[1]*step,d[2]*step,d[3]*step}})
+  if r.error then title.Text=r.error;return end
+  title.Text="PARTE "..tostring(selected).." | Posicao salva"
+ end)
+end
 export.Activated:Connect(function()
  local r=invoke("export")
  if not r.json then title.Text=r.error or "Erro ao exportar";return end
