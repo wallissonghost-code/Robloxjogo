@@ -15,24 +15,24 @@ local function make(class,parent,props)
  obj.Parent=parent
  return obj
 end
-local toggle=make("TextButton",gui,{Name="EditToggle",AnchorPoint=Vector2.new(0.5,0),Position=UDim2.fromScale(.52,.015),Size=UDim2.fromOffset(104,34),Text="EDITAR",TextSize=15,Font=Enum.Font.GothamBold,BackgroundColor3=Color3.fromRGB(27,42,58),TextColor3=Color3.new(1,1,1)})
+local toggle=make("TextButton",gui,{Name="EditToggle",AnchorPoint=Vector2.new(0.5,0),Position=UDim2.fromScale(.51,.015),Size=UDim2.fromOffset(82,28),Text="EDITAR",TextSize=12,Font=Enum.Font.GothamBold,BackgroundColor3=Color3.fromRGB(27,42,58),TextColor3=Color3.new(1,1,1)})
 make("UICorner",toggle,{CornerRadius=UDim.new(0,9)})
-local panel=make("Frame",gui,{Name="EditorPanel",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.48),Size=UDim2.new(.82,0,0,274),BackgroundColor3=Color3.fromRGB(19,29,41),Visible=false})
-make("UISizeConstraint",panel,{MaxSize=Vector2.new(420,310),MinSize=Vector2.new(270,274)})
+local panel=make("Frame",gui,{Name="EditorPanel",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.34),Size=UDim2.fromOffset(322,177),BackgroundColor3=Color3.fromRGB(19,29,41),Visible=false})
+make("UISizeConstraint",panel,{MaxSize=Vector2.new(322,177),MinSize=Vector2.new(280,177)})
 make("UICorner",panel,{CornerRadius=UDim.new(0,12)})
-local title=make("TextLabel",panel,{Size=UDim2.new(1,-20,0,30),Position=UDim2.fromOffset(10,6),BackgroundTransparency=1,Text="EDITOR DE MADEIRAS",TextColor3=Color3.new(1,1,1),TextSize=16,Font=Enum.Font.GothamBold})
-local status=make("TextLabel",panel,{Size=UDim2.new(1,-20,0,40),Position=UDim2.fromOffset(10,34),BackgroundTransparency=1,Text="Toque em uma madeira original da barraca.",TextWrapped=true,TextColor3=Color3.fromRGB(190,212,231),TextSize=12,Font=Enum.Font.Gotham})
-local coord=make("TextBox",panel,{Size=UDim2.new(1,-20,0,42),Position=UDim2.fromOffset(10,76),BackgroundColor3=Color3.fromRGB(35,49,65),Text="Coordenadas aparecem aqui",TextColor3=Color3.new(1,1,1),TextSize=12,TextWrapped=true,TextEditable=false,ClearTextOnFocus=false,Font=Enum.Font.Code})
+local title=make("TextLabel",panel,{Size=UDim2.new(1,-20,0,18),Position=UDim2.fromOffset(10,3),BackgroundTransparency=1,Text="EDITOR DE MADEIRAS",TextColor3=Color3.new(1,1,1),TextSize=12,Font=Enum.Font.GothamBold})
+local status=make("TextLabel",panel,{Size=UDim2.new(1,-20,0,18),Position=UDim2.fromOffset(10,21),BackgroundTransparency=1,Text="Toque em uma madeira original da barraca.",TextWrapped=true,TextColor3=Color3.fromRGB(190,212,231),TextSize=10,Font=Enum.Font.Gotham})
+local coord=make("TextBox",panel,{Size=UDim2.new(1,-20,0,23),Position=UDim2.fromOffset(10,40),BackgroundColor3=Color3.fromRGB(35,49,65),Text="Coordenadas aparecem aqui",TextColor3=Color3.new(1,1,1),TextSize=10,TextWrapped=true,TextEditable=false,ClearTextOnFocus=false,Font=Enum.Font.Code})
 make("UICorner",coord,{CornerRadius=UDim.new(0,7)})
 local buttons={}
 local function button(label,x,y,w,h)
- local b=make("TextButton",panel,{Text=label,Position=UDim2.new(x,0,0,y),Size=UDim2.new(w,-6,0,h),BackgroundColor3=Color3.fromRGB(43,73,102),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=13})
+ local b=make("TextButton",panel,{Text=label,Position=UDim2.new(x,0,0,y),Size=UDim2.new(w,-6,0,h),BackgroundColor3=Color3.fromRGB(43,73,102),TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamBold,TextSize=10})
  make("UICorner",b,{CornerRadius=UDim.new(0,7)})
  return b
 end
-local copy=button("COPIAR",.025,125,.32,32)
-local remove=button("EXCLUIR",.355,125,.32,32)
-local build=button("CONSTRUIR",.685,125,.29,32)
+local copy=button("COPIAR",.025,67,.32,24)
+local remove=button("EXCLUIR",.355,67,.32,24)
+local build=button("CONSTRUIR",.685,67,.29,24)
 local directions={
  {"X -",Vector3.new(-1,0,0)},{"X +",Vector3.new(1,0,0)},
  {"Y -",Vector3.new(0,-1,0)},{"Y +",Vector3.new(0,1,0)},
@@ -42,10 +42,10 @@ local moveButtons={}
 for i,item in ipairs(directions) do
  local col=(i-1)%3
  local row=math.floor((i-1)/3)
- moveButtons[i]=button(item[1],.025+col*.33,165+row*35,.32,30)
+ moveButtons[i]=button(item[1],.025+col*.33,94+row*28,.32,24)
 end
-local rotateLeft=button("GIRAR -15°",.025,237,.47,30)
-local rotateRight=button("GIRAR +15°",.505,237,.47,30)
+local rotateLeft=button("GIRAR -15°",.025,148,.47,24)
+local rotateRight=button("GIRAR +15°",.505,148,.47,24)
 local selectedOriginal=nil
 local selectedId=nil
 local selectedPart=nil
@@ -97,7 +97,7 @@ build.Activated:Connect(function()
  if not selectedId then status.Text="Copie uma madeira antes de construir.";return end
  local result=call("get",selectedId)
  if result and result.part then
-  status.Text="Posicao pronta! Toque e segure o campo de coordenadas para copiar e me enviar."
+  status.Text="Coordenadas exibidas. Envie uma captura da tela."
  end
 end)
 for i,item in ipairs(directions) do
