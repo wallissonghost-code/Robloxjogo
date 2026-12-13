@@ -238,54 +238,138 @@ task.spawn(function()
  end
 end)
 
--- Nearby altar equipment panel; server validates ownership, distance and inventory.
+-- Compact landscape altar workshop with a real 3D ViewportFrame preview.
 local altarRemote=game:GetService("ReplicatedStorage"):WaitForChild("AuraAltarModify",15)
-local altarPanel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.47),Size=UDim2.fromOffset(290,315),BackgroundColor3=Color3.fromRGB(13,27,47),BorderSizePixel=0,Visible=false,ZIndex=30})
-round(altarPanel,10)
+local altarPanel=make("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.48),Size=UDim2.fromOffset(650,352),BackgroundColor3=Color3.fromRGB(11,22,39),BorderSizePixel=0,Visible=false,ZIndex=30})
+round(altarPanel,12)
 local altarPanelScale=make("UIScale",altarPanel,{Scale=1})
-local altarHeading=label(altarPanel,"Modificar altar",19,UDim2.fromOffset(12,8),UDim2.fromOffset(228,30))
+local altarHeading=label(altarPanel,"Altar | Modificar",22,UDim2.fromOffset(18,9),UDim2.fromOffset(400,30))
 altarHeading.ZIndex=31; altarHeading.TextXAlignment=Enum.TextXAlignment.Left
-local altarClose=make("TextButton",altarPanel,{Position=UDim2.fromOffset(253,8),Size=UDim2.fromOffset(28,28),Text="X",Font=Enum.Font.GothamBold,TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(100,46,57),ZIndex=32})
-round(altarClose,5)
-local foundationInfo=label(altarPanel,"Fundação fixa | Não removível",12,UDim2.fromOffset(12,42),UDim2.fromOffset(266,23))
-foundationInfo.TextXAlignment=Enum.TextXAlignment.Left; foundationInfo.ZIndex=31
-local altarRows={}
-local currentAltar
+local altarClose=make("TextButton",altarPanel,{Position=UDim2.fromOffset(607,10),Size=UDim2.fromOffset(32,30),Text="X",Font=Enum.Font.GothamBold,TextSize=17,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(105,47,62),ZIndex=33})
+round(altarClose,6)
+local foundationInfo=label(altarPanel,"Fundação permanente",12,UDim2.fromOffset(18,40),UDim2.fromOffset(370,22))
+foundationInfo.ZIndex=31; foundationInfo.TextColor3=Color3.fromRGB(159,188,214); foundationInfo.TextXAlignment=Enum.TextXAlignment.Left
+local previewBg=make("Frame",altarPanel,{Position=UDim2.fromOffset(14,68),Size=UDim2.fromOffset(354,264),BackgroundColor3=Color3.fromRGB(19,36,56),BorderSizePixel=0,ZIndex=31})
+round(previewBg,9)
+local preview=make("ViewportFrame",previewBg,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Ambient=Color3.fromRGB(140,160,190),LightColor=Color3.fromRGB(220,235,255),LightDirection=Vector3.new(-1,-1,-1),ZIndex=32})
+local previewWorld=Instance.new("WorldModel"); previewWorld.Parent=preview
+local previewCamera=Instance.new("Camera"); previewCamera.Parent=preview; preview.CurrentCamera=previewCamera
+local previewTitle=label(previewBg,"PRÉVIA 3D · FUNDAÇÃO FIXA",11,UDim2.fromOffset(10,8),UDim2.fromOffset(330,20))
+previewTitle.ZIndex=33; previewTitle.TextColor3=Color3.fromRGB(164,193,221); previewTitle.TextXAlignment=Enum.TextXAlignment.Left
+local previewNote=label(previewBg,"Toque nos espaços para destacar as peças",11,UDim2.fromOffset(8,235),UDim2.fromOffset(340,20))
+previewNote.ZIndex=33; previewNote.TextColor3=Color3.fromRGB(164,193,221)
+local gridTitle=label(altarPanel,"COMPONENTES  ·  0/8",12,UDim2.fromOffset(384,68),UDim2.fromOffset(244,20))
+gridTitle.ZIndex=32; gridTitle.TextXAlignment=Enum.TextXAlignment.Left
+local slotButtons={}
+local currentAltar,selectedSlot= nil,1
+local currentInventory,currentEquipped={},{}
+local previewModel
+local previewParts={}
+local function refreshPreview()
+ if not previewModel then return end
+ for slot,parts in pairs(previewParts) do
+  local rarity=currentEquipped[slot]
+  for _,part in ipairs(parts) do
+   part.Transparency=rarity and .02 or (selectedSlot==slot and .62 or .9)
+   part.Color=rarity and ({Comum=Color3.fromRGB(190,200,215),Incomum=Color3.fromRGB(64,215,115),Raro=Color3.fromRGB(67,149,255),["Épico"]=Color3.fromRGB(180,92,255),["Lendário"]=Color3.fromRGB(255,191,62),["Mítico"]=Color3.fromRGB(255,80,85),Secreto=Color3.fromRGB(255,75,211)})[rarity] or Color3.fromRGB(75,123,161)
+  end
+ end
+end
+local function buildPreview(altarId)
+ previewWorld:ClearAllChildren()
+ previewParts={}
+ previewModel=nil
+ local own=workspace:FindFirstChild("Altar "..altarId.." - "..player.UserId)
+ if not own then return end
+ local model=own:Clone()
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("Script") or obj:IsA("LocalScript") or obj:IsA("ProximityPrompt") or obj:IsA("ParticleEmitter") or obj:IsA("PointLight") or obj:IsA("Highlight") then obj:Destroy() end
+ end
+ model.Parent=previewWorld
+ previewModel=model
+ local foundation=altarId==1 and 1 or 3
+ local n=0
+ for i=1,9 do
+  if i~=foundation then
+   n+=1
+   previewParts[n]={}
+   for _,part in ipairs(model:GetDescendants()) do
+    if part:IsA("BasePart") and part:GetAttribute("InspectIndex")==i then
+     table.insert(previewParts[n],part)
+    end
+   end
+  end
+ end
+ local cf,size=model:GetBoundingBox()
+ local extent=math.max(size.X,size.Y,size.Z)
+ previewCamera.FieldOfView=45
+ previewCamera.CFrame=CFrame.lookAt(cf.Position+Vector3.new(extent*.9,extent*.75,extent*1.3),cf.Position)
+ refreshPreview()
+end
 local function closeAltar()
  if currentAltar and altarRemote then altarRemote:FireServer("close",currentAltar) end
  altarPanel.Visible=false; currentAltar=nil
+ previewWorld:ClearAllChildren(); previewModel=nil
 end
 altarClose.Activated:Connect(closeAltar)
-for slot=1,5 do
- local y=70+(slot-1)*47
- local bg=make("Frame",altarPanel,{Position=UDim2.fromOffset(10,y),Size=UDim2.fromOffset(270,42),BackgroundColor3=Color3.fromRGB(29,49,76),BorderSizePixel=0,ZIndex=31})
- round(bg,6)
- local info=label(bg,"Espaço "..slot.." - Vazio",12,UDim2.fromOffset(9,3),UDim2.fromOffset(170,36))
- info.ZIndex=32; info.TextXAlignment=Enum.TextXAlignment.Left; info.TextWrapped=true
- local button=make("TextButton",bg,{Position=UDim2.fromOffset(179,5),Size=UDim2.fromOffset(82,32),Text="Bloqueado",Font=Enum.Font.GothamBold,TextSize=12,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(55,77,104),BorderSizePixel=0,ZIndex=32})
- round(button,5)
- altarRows[slot]={info=info,button=button}
+local slotInfo,slotAction
+local function makeSlot(slot)
+ local x=384+((slot-1)%4)*64
+ local y=94+math.floor((slot-1)/4)*62
+ local button=make("TextButton",altarPanel,{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(58,56),Text="",BackgroundColor3=Color3.fromRGB(30,50,76),BorderSizePixel=0,ZIndex=32})
+ round(button,7)
+ local number=label(button,tostring(slot),18,UDim2.fromOffset(0,5),UDim2.fromOffset(58,24)); number.ZIndex=33
+ local status=label(button,"Vazio",9,UDim2.fromOffset(0,31),UDim2.fromOffset(58,17)); status.ZIndex=33
+ slotButtons[slot]={button=button,status=status}
  button.Activated:Connect(function()
-  if not currentAltar or not altarRemote then return end
-  local action=button:GetAttribute("Action")
-  if action then altarRemote:FireServer(action,currentAltar,slot) end
+  selectedSlot=slot
+  refreshPreview()
+  for i,row in ipairs(slotButtons) do
+   row.button.BackgroundColor3=i==slot and Color3.fromRGB(40,106,157) or Color3.fromRGB(30,50,76)
+  end
+  local rarity=currentEquipped[slot] or currentInventory[slot]
+  local state=currentEquipped[slot] and "Equipada" or currentInventory[slot] and "Disponível" or "Não encontrada"
+  slotInfo.Text="Peça "..slot.." · "..state..(rarity and (" · "..rarity) or "")
+  slotAction.Text=currentEquipped[slot] and "Remover" or currentInventory[slot] and "Equipar" or "Sem peça"
+  slotAction:SetAttribute("Action",currentEquipped[slot] and "unequip" or currentInventory[slot] and "equip" or nil)
+  slotAction.BackgroundColor3=(currentEquipped[slot] or currentInventory[slot]) and Color3.fromRGB(42,120,177) or Color3.fromRGB(55,73,95)
  end)
 end
+-- Declared before slot creation so callbacks bind the same controls.
+slotInfo=label(altarPanel,"Selecione uma peça",12,UDim2.fromOffset(385,227),UDim2.fromOffset(248,34))
+slotInfo.ZIndex=32; slotInfo.TextWrapped=true; slotInfo.TextXAlignment=Enum.TextXAlignment.Left
+slotAction=make("TextButton",altarPanel,{Position=UDim2.fromOffset(384,273),Size=UDim2.fromOffset(248,47),Text="Sem peça",Font=Enum.Font.GothamBold,TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(55,73,95),BorderSizePixel=0,ZIndex=32})
+round(slotAction,7)
+slotAction.Activated:Connect(function()
+ local action=slotAction:GetAttribute("Action")
+ if action and currentAltar and altarRemote then altarRemote:FireServer(action,currentAltar,selectedSlot) end
+end)
+for slot=1,8 do makeSlot(slot) end
 local function redrawAltar(altarId,inventory,equipped)
+ local changed=currentAltar~=altarId
  currentAltar=altarId
+ currentInventory=inventory or {}; currentEquipped=equipped or {}
  altarHeading.Text="Altar "..altarId.." | Modificar"
- foundationInfo.Text="Fundação fixa: peça "..(altarId==1 and "1" or "3")
- for slot,row in ipairs(altarRows) do
-  local rarity=inventory[slot]
-  local worn=equipped[slot]
-  row.info.Text="Peça "..slot.."  |  "..(worn and ("Equipada - "..worn) or rarity and ("Disponível - "..rarity) or "Não encontrada")
-  local action=worn and "unequip" or rarity and "equip" or nil
-  row.button:SetAttribute("Action",action)
-  row.button.Text=worn and "Remover" or rarity and "Equipar" or "Sem peça"
-  row.button.BackgroundColor3=action and Color3.fromRGB(44,112,160) or Color3.fromRGB(55,77,104)
+ foundationInfo.Text="Fundação fixa: peça "..(altarId==1 and "1" or "3").." · 8 espaços equipáveis"
+ local used=0
+ for slot,row in ipairs(slotButtons) do
+  local worn=currentEquipped[slot]
+  local rarity=currentInventory[slot]
+  if worn then used+=1 end
+  row.status.Text=worn and "Ativo" or rarity and "Pronto" or "Vazio"
+  row.status.TextColor3=worn and Color3.fromRGB(106,230,158) or rarity and Color3.fromRGB(136,204,255) or Color3.fromRGB(151,165,185)
+  row.button.BackgroundColor3=slot==selectedSlot and Color3.fromRGB(40,106,157) or Color3.fromRGB(30,50,76)
  end
+ gridTitle.Text="COMPONENTES  ·  "..used.."/8"
+ if changed or not previewModel then buildPreview(altarId) else refreshPreview() end
+ local rarity=currentEquipped[selectedSlot] or currentInventory[selectedSlot]
+ local state=currentEquipped[selectedSlot] and "Equipada" or currentInventory[selectedSlot] and "Disponível" or "Não encontrada"
+ slotInfo.Text="Peça "..selectedSlot.." · "..state..(rarity and (" · "..rarity) or "")
+ slotAction.Text=currentEquipped[selectedSlot] and "Remover" or currentInventory[selectedSlot] and "Equipar" or "Sem peça"
+ slotAction:SetAttribute("Action",currentEquipped[selectedSlot] and "unequip" or currentInventory[selectedSlot] and "equip" or nil)
+ slotAction.BackgroundColor3=(currentEquipped[selectedSlot] or currentInventory[selectedSlot]) and Color3.fromRGB(42,120,177) or Color3.fromRGB(55,73,95)
  local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
- altarPanelScale.Scale=math.min(1,math.max(.48,math.min((w-20)/290,(h-24)/315)))
+ altarPanelScale.Scale=math.min(1,math.max(.45,math.min((w-18)/650,(h-18)/352)))
  altarPanel.Visible=true
 end
 if altarRemote then
@@ -295,7 +379,17 @@ if altarRemote then
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
  local w,h=gui.AbsoluteSize.X,gui.AbsoluteSize.Y
- altarPanelScale.Scale=math.min(1,math.max(.48,math.min((w-20)/290,(h-24)/315)))
+ altarPanelScale.Scale=math.min(1,math.max(.45,math.min((w-18)/650,(h-18)/352)))
+end)
+task.spawn(function()
+ while gui.Parent do
+  if currentAltar and altarPanel.Visible then
+   local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+   local own=workspace:FindFirstChild("Altar "..currentAltar.." - "..player.UserId)
+   if not root or not own or (root.Position-own:GetPivot().Position).Magnitude>18 then closeAltar() end
+  end
+  task.wait(.3)
+ end
 end)
 local function refreshMeditationUi()
  local meditating=player:GetAttribute("Meditating")==true
