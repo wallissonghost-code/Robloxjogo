@@ -122,3 +122,67 @@ RunService.RenderStepped:Connect(function()
  if dist>=3 then endpoint.Position=origin+dir*dist-Vector3.new(0,2.1,0) end
 end)
 player.CharacterAdded:Connect(function() holding=false;hide() end)
+
+-- Procedural high-speed sprint while dashing (R6 and R15); restores default Animate afterwards.
+local joints={}
+local dashStart=0
+local wasDashing=false
+local function locateMotors(character)
+ table.clear(joints)
+ local humanoid=character:FindFirstChildOfClass("Humanoid")
+ if not humanoid then return end
+ local r15=humanoid.RigType==Enum.HumanoidRigType.R15
+ local targets=r15 and {
+  LeftHip="LeftHip",RightHip="RightHip",LeftShoulder="LeftShoulder",RightShoulder="RightShoulder",Waist="Waist"
+ } or {
+  LeftHip="Left Hip",RightHip="Right Hip",LeftShoulder="Left Shoulder",RightShoulder="Right Shoulder"
+ }
+ for _,descendant in ipairs(character:GetDescendants()) do
+  if descendant:IsA("Motor6D") then
+   for key,motorName in pairs(targets) do
+    if descendant.Name==motorName then joints[key]=descendant end
+   end
+  end
+ end
+end
+local function resetMotors()
+ for _,motor in pairs(joints) do
+  if motor.Parent then motor.Transform=CFrame.identity end
+ end
+end
+local function dashAnimation()
+ local char=player.Character
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ local now=workspace:GetServerTimeNow()
+ local dashing=hum and hum.Health>0 and root and (player:GetAttribute("DashUntil") or 0)>now
+ if not dashing then
+  if wasDashing then resetMotors() end
+  wasDashing=false
+  return
+ end
+ if not wasDashing then
+  dashStart=now
+  locateMotors(char)
+ end
+ wasDashing=true
+ local grounded=hum.FloorMaterial~=Enum.Material.Air
+ local phase=(now-dashStart)*math.pi*17
+ local swing=math.sin(phase)
+ local stride=grounded and .85 or .16
+ local lean=grounded and .28 or .46
+ local leftHip=joints.LeftHip
+ local rightHip=joints.RightHip
+ local leftShoulder=joints.LeftShoulder
+ local rightShoulder=joints.RightShoulder
+ if leftHip then leftHip.Transform=CFrame.Angles(stride*swing,0,0) end
+ if rightHip then rightHip.Transform=CFrame.Angles(-stride*swing,0,0) end
+ if leftShoulder then leftShoulder.Transform=CFrame.Angles(-.45-stride*swing,0,-.1) end
+ if rightShoulder then rightShoulder.Transform=CFrame.Angles(-.45+stride*swing,0,.1) end
+ if joints.Waist then joints.Waist.Transform=CFrame.Angles(-lean,0,0) end
+end
+RunService:BindToRenderStep("AuraDashSprintPose",Enum.RenderPriority.Character.Value+1,dashAnimation)
+player.CharacterAdded:Connect(function()
+ wasDashing=false
+ table.clear(joints)
+end)
