@@ -1,4 +1,4 @@
--- Hold the touch button to aim; release to dash. Q on keyboard.
+-- Directional Aura Dash: touch joystick aiming and keyboard Q + movement modifiers.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
 local RS=game:GetService("ReplicatedStorage")
@@ -7,14 +7,17 @@ local player=Players.LocalPlayer
 local remote=RS:WaitForChild("AuraDash")
 local dashVisual=RS:WaitForChild("AuraDashVisual")
 local visualUntil=0
-dashVisual.OnClientEvent:Connect(function(duration)
+local visualDirection=Vector3.new(0,0,-1)
+dashVisual.OnClientEvent:Connect(function(duration,dir)
  visualUntil=os.clock()+duration
+ if typeof(dir)=="Vector3" then visualDirection=dir end
 end)
-local DISTANCE=45
 local COOLDOWN=3
 local nextReady=0
 local holding=false
 local pending=false
+local drag=Vector2.zero
+local touchInput=nil
 local preview=Instance.new("Folder")
 preview.Name="LocalDashTrajectory";preview.Parent=workspace.CurrentCamera
 local dots={}
@@ -36,13 +39,20 @@ screen.Name="AuraDashControls";screen.ResetOnSpawn=false
 screen.ScreenInsets=Enum.ScreenInsets.DeviceSafeInsets;screen.Parent=player:WaitForChild("PlayerGui")
 local button=Instance.new("TextButton")
 button.Name="Dash";button.AnchorPoint=Vector2.new(1,1)
-button.Position=UDim2.new(1,-24,1,-142);button.Size=UDim2.fromOffset(64,64)
+button.Position=UDim2.new(1,-24,1,-142);button.Size=UDim2.fromOffset(82,82)
 button.BackgroundColor3=Color3.fromRGB(17,43,66);button.BackgroundTransparency=.12
-button.BorderSizePixel=0;button.Text="DASH";button.Font=Enum.Font.GothamBold
-button.TextSize=13;button.TextColor3=Color3.fromRGB(181,230,255)
-button.Visible=UIS.TouchEnabled;button.Parent=screen
+button.BorderSizePixel=0;button.Text="";button.Visible=UIS.TouchEnabled;button.Parent=screen
 local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(1,0);corner.Parent=button
 local outline=Instance.new("UIStroke");outline.Color=Color3.fromRGB(79,179,241);outline.Thickness=1.5;outline.Parent=button
+local knob=Instance.new("Frame")
+knob.AnchorPoint=Vector2.new(.5,.5);knob.Position=UDim2.fromScale(.5,.5)
+knob.Size=UDim2.fromOffset(43,43);knob.BackgroundColor3=Color3.fromRGB(35,107,163)
+knob.BorderSizePixel=0;knob.Parent=button
+local kc=Instance.new("UICorner");kc.CornerRadius=UDim.new(1,0);kc.Parent=knob
+local dashText=Instance.new("TextLabel")
+dashText.BackgroundTransparency=1;dashText.Size=UDim2.fromScale(1,1)
+dashText.Text="DASH";dashText.Font=Enum.Font.GothamBold;dashText.TextSize=11
+dashText.TextColor3=Color3.fromRGB(235,249,255);dashText.Parent=knob
 local cooldownLabel=Instance.new("TextLabel")
 cooldownLabel.BackgroundTransparency=1;cooldownLabel.Size=UDim2.fromScale(1,1)
 cooldownLabel.Font=Enum.Font.GothamBold;cooldownLabel.TextSize=15
@@ -54,20 +64,58 @@ local function eligible()
  and (player:GetAttribute("Energy") or 0)>=5
  and workspace:GetServerTimeNow()>=nextReady and not pending
 end
-local function aim()
+local function forwardRight()
  local char=player.Character
  local root=char and char:FindFirstChild("HumanoidRootPart")
  if not root then return nil end
- local look=root.CFrame.LookVector
- local flat=Vector3.new(look.X,0,look.Z)
- if flat.Magnitude<.01 then return nil end
- local dir=flat.Unit
+ local v=root.CFrame.LookVector
+ local forward=Vector3.new(v.X,0,v.Z)
+ if forward.Magnitude<.01 then return nil end
+ forward=forward.Unit
+ return forward,Vector3.new(-forward.Z,0,forward.X)
+end
+local function selectedDirection()
+ local forward,right=forwardRight()
+ if not forward then return nil end
+ local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+ if UIS.KeyboardEnabled and not UIS.TouchEnabled then
+  if UIS:IsKeyDown(Enum.KeyCode.Space) then return Vector3.yAxis end
+  if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl) then
+   return hum and hum.FloorMaterial==Enum.Material.Air and -Vector3.yAxis or forward
+  end
+  local x=(UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
+  local z=(UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)-(UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+  local move=right*x+forward*z
+  return move.Magnitude>.1 and move.Unit or forward
+ end
+ if drag.Magnitude<.2 then return forward end
+ local x,y=drag.X,drag.Y
+ if math.abs(y)>.72 and math.abs(y)>math.abs(x)*1.3 then
+  if y<0 then return Vector3.yAxis end
+  if hum and hum.FloorMaterial==Enum.Material.Air then return -Vector3.yAxis end
+  return -forward
+ end
+ local move=right*x+forward*(-y)
+ return move.Magnitude>.1 and move.Unit or forward
+end
+local function rangeFor(dir,forward)
+ if dir.Y>.5 then return 25 end
+ if dir.Y<-.5 then return 35 end
+ return dir:Dot(forward)>.8 and 45 or 30
+end
+local function aim()
+ local char=player.Character
+ local root=char and char:FindFirstChild("HumanoidRootPart")
+ local dir=selectedDirection()
+ local forward=forwardRight()
+ if not root or not dir or not forward then return nil end
+ local dist=rangeFor(dir,forward)
  local params=RaycastParams.new()
  params.FilterType=Enum.RaycastFilterType.Exclude
  params.FilterDescendantsInstances={char,preview}
- local hit=workspace:Blockcast(CFrame.new(root.Position),Vector3.new(3,4,3),dir*DISTANCE,params)
- local distance=math.max(0,math.min(DISTANCE,hit and hit.Distance-1 or DISTANCE))
- return root.Position,dir,distance
+ local hit=workspace:Blockcast(CFrame.new(root.Position),Vector3.new(2.8,4,2.8),dir*dist,params)
+ dist=math.max(0,math.min(dist,hit and hit.Distance-.6 or dist))
+ return root.Position,dir,dist
 end
 local function hide()
  for _,dot in ipairs(dots) do dot.Transparency=1 end
@@ -75,11 +123,13 @@ local function hide()
 end
 local function execute()
  if not eligible() then return end
+ local dir=selectedDirection()
+ if not dir then return end
  pending=true
  nextReady=workspace:GetServerTimeNow()+COOLDOWN
  hide()
  task.spawn(function()
-  local ok,success=pcall(function() return remote:InvokeServer() end)
+  local ok,success=pcall(function() return remote:InvokeServer(dir) end)
   if not ok or not success then nextReady=workspace:GetServerTimeNow() end
   pending=false
  end)
@@ -88,25 +138,32 @@ local function start()
  if eligible() then holding=true end
 end
 local function finish()
- if holding then
-  holding=false
-  execute()
- end
+ if holding then holding=false;execute() end
+ drag=Vector2.zero
+ knob.Position=UDim2.fromScale(.5,.5)
+end
+local function updateDrag(position)
+ local center=button.AbsolutePosition+button.AbsoluteSize*.5
+ local offset=Vector2.new(position.X-center.X,position.Y-center.Y)
+ drag=offset/40
+ if drag.Magnitude>1 then drag=drag.Unit end
+ knob.Position=UDim2.new(.5,drag.X*22,.5,drag.Y*22)
 end
 button.InputBegan:Connect(function(input)
- if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then start() end
+ if input.UserInputType==Enum.UserInputType.Touch then
+  if not touchInput then touchInput=input;start();updateDrag(input.Position) end
+ elseif input.UserInputType==Enum.UserInputType.MouseButton1 then start() end
 end)
-button.InputEnded:Connect(function(input)
- if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then finish() end
+UIS.InputChanged:Connect(function(input)
+ if holding and touchInput==input then updateDrag(input.Position) end
 end)
 UIS.InputEnded:Connect(function(input)
- if holding and (input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1) then finish() end
+ if touchInput==input then touchInput=nil;finish()
+ elseif input.UserInputType==Enum.UserInputType.MouseButton1 and holding then finish()
+ elseif input.KeyCode==Enum.KeyCode.Q then finish() end
 end)
 UIS.InputBegan:Connect(function(input,processed)
  if not processed and input.KeyCode==Enum.KeyCode.Q then start() end
-end)
-UIS.InputEnded:Connect(function(input)
- if input.KeyCode==Enum.KeyCode.Q then finish() end
 end)
 RunService.RenderStepped:Connect(function()
  local remain=math.max(0,nextReady-workspace:GetServerTimeNow())
@@ -126,7 +183,7 @@ RunService.RenderStepped:Connect(function()
  endpoint.Transparency=dist>=3 and .1 or 1
  if dist>=3 then endpoint.Position=origin+dir*dist-Vector3.new(0,2.1,0) end
 end)
-player.CharacterAdded:Connect(function() holding=false;hide() end)
+player.CharacterAdded:Connect(function() holding=false;touchInput=nil;drag=Vector2.zero;hide() end)
 
 -- Procedural high-speed sprint while dashing (R6 and R15); restores default Animate afterwards.
 local joints={}
@@ -171,7 +228,7 @@ local function dashAnimation()
   locateMotors(char)
  end
  wasDashing=true
- local grounded=hum.FloorMaterial~=Enum.Material.Air
+ local grounded=math.abs(visualDirection.Y)<.5 and hum.FloorMaterial~=Enum.Material.Air
  local phase=(now-dashStart)*math.pi*17
  local swing=math.sin(phase)
  local stride=grounded and .85 or .16
