@@ -10,25 +10,56 @@ if not humanoid then return end
 humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 humanoid.AutoRotate = false
 
+local vendorName = "Vendedor"
+local nameText
 local head = npc:FindFirstChild("Head")
 if head then
     local label = Instance.new("BillboardGui")
     label.Name = "VendorLabel"
     label.Adornee = head
-    label.Size = UDim2.fromOffset(100, 18)
-    label.StudsOffsetWorldSpace = Vector3.new(0, 1.15, 0)
-    label.AlwaysOnTop = true
-    label.MaxDistance = 16
+    label.Size = UDim2.fromOffset(160, 69)
+    label.StudsOffsetWorldSpace = Vector3.new(0, 2.0, 0)
+    label.AlwaysOnTop = false
+    label.MaxDistance = 22
     label.Parent = npc
-    local text = Instance.new("TextLabel")
-    text.Size = UDim2.fromScale(1,1)
-    text.BackgroundTransparency = 1
-    text.Text = "NPC  •  VENDEDOR"
-    text.TextColor3 = Color3.fromRGB(255,235,180)
-    text.TextStrokeTransparency = 0.4
-    text.Font = Enum.Font.GothamBold
-    text.TextSize = 10
-    text.Parent = label
+
+    local function line(name, text, y, height, fontSize, color)
+        local t = Instance.new("TextLabel")
+        t.Name = name
+        t.BackgroundTransparency = 1
+        t.Position = UDim2.fromOffset(0,y)
+        t.Size = UDim2.new(1,0,0,height)
+        t.Text = text
+        t.TextColor3 = color
+        t.TextStrokeColor3 = Color3.new(0,0,0)
+        t.TextStrokeTransparency = 0.25
+        t.Font = Enum.Font.GothamBold
+        t.TextSize = fontSize
+        t.TextScaled = false
+        t.TextTruncate = Enum.TextTruncate.AtEnd
+        t.Parent = label
+        return t
+    end
+    local level = Instance.new("Frame")
+    level.Name = "LevelBadge"
+    level.AnchorPoint = Vector2.new(0.5,0)
+    level.Position = UDim2.fromScale(0.5,0)
+    level.Size = UDim2.fromOffset(72,21)
+    level.BackgroundColor3 = Color3.fromRGB(35,48,72)
+    level.BackgroundTransparency = 0.08
+    level.BorderSizePixel = 0
+    level.Parent = label
+    Instance.new("UICorner",level).CornerRadius = UDim.new(0,7)
+    local levelText = Instance.new("TextLabel")
+    levelText.Size = UDim2.fromScale(1,1)
+    levelText.BackgroundTransparency = 1
+    levelText.Text = "LV. 1"
+    levelText.TextColor3 = Color3.new(1,1,1)
+    levelText.Font = Enum.Font.GothamBold
+    levelText.TextSize = 12
+    levelText.Parent = level
+    nameText = line("NPCName","NPC • "..vendorName,23,22,14,Color3.new(1,1,1))
+    line("Role","VENDEDOR",46,17,11,Color3.fromRGB(218,225,237))
 end
 
 -- Preserve joint-driven idle animation without anchoring individual limbs.
@@ -75,6 +106,10 @@ task.spawn(function()
     until false
     if #friends==0 then return end
     local id = friends[rng:NextInteger(1,#friends)]
+    local friendNameOk, friendName = pcall(function() return Players:GetNameFromUserIdAsync(id) end)
+    if friendNameOk and friendName and nameText then
+        nameText.Text = "NPC • " .. friendName
+    end
     local got,description = pcall(function()
         return Players:GetHumanoidDescriptionFromUserId(id)
     end)
