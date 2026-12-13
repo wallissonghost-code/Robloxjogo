@@ -1,7 +1,7 @@
--- Server-authoritative altar balance. Percentages are for a complete set of five parts.
+-- Server-authoritative altar balance. Percentages are for a complete set of eight parts.
 local Config = {}
 Config.Altar = {
- SlotCount = 5,
+ SlotCount = 8,
  BaseAuraPerSecond = 10,
  MaxBonusPercent = 50,
  RarityOrder = {"Comum","Incomum","Raro","Épico","Lendário","Mítico","Secreto"},
