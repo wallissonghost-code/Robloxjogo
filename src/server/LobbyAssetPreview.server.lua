@@ -67,7 +67,7 @@ preview.Parent = workspace
 
 local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation")
 local origin = spawn and spawn.Position or Vector3.new(0, 0, 0)
-local target = origin + Vector3.new(22, 0, -14)
+local target = origin + Vector3.new(-32, 0, -34)
 
 local boundsOk, boundsCf, boundsSize = pcall(function()
     local cf, size = preview:GetBoundingBox()
@@ -115,6 +115,11 @@ if #parts==99 then
         warn("[LobbyAssetPreview] Expected 33 parts before adding boards; skipped.")
     end
 end
+
+-- Turn the entire finished stall toward the central spawn (+Z).
+-- Rotate after baking the two creator boards, so their layout is preserved.
+local facingPivot = preview:GetPivot()
+preview:PivotTo(CFrame.new(facingPivot.Position) * CFrame.Angles(0, math.pi, 0) * (facingPivot - facingPivot.Position))
 
 -- Block the STALL PERIMETER, not the NPC. The invisible panels sit at
 -- the outer edges of the wooden stall and stop players entering from
@@ -183,7 +188,7 @@ for _,part in ipairs(npc:GetDescendants()) do
 end
 npc.Parent = workspace
 local vendorPos = Vector3.new(cx, floorY + 3, cz)
-npc:PivotTo(CFrame.lookAt(vendorPos, vendorPos + Vector3.new(0,0,-1)))
+npc:PivotTo(CFrame.lookAt(vendorPos, vendorPos + Vector3.new(0,0,1)))
 local cf, dimensions = npc:GetBoundingBox()
 local feet = cf.Position.Y - dimensions.Y/2
 npc:PivotTo(npc:GetPivot() + Vector3.new(0, floorY - feet + 0.05, 0))
