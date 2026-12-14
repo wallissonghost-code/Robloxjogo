@@ -26,9 +26,9 @@ part("InnerSpawnCircle",Vector3.new(.24,18,18),CFrame.new(0,.39,0)*CFrame.Angles
 local function path(name,x,z,w,d)
     part(name,Vector3.new(w,.16,d),CFrame.new(x,.21,z),lightStone,Enum.Material.Cobblestone)
 end
-path("PathToAbilities",12,-8,22,7)
-path("PathToPotions",-12,-8,22,7)
-path("PathToUpgrades",0,-19,7,26)
+path("PathToAbilities",-32,-17,7,28)
+path("PathToPotions",0,-17,7,28)
+path("PathToUpgrades",32,-17,7,28)
 path("IslandExit",0,22,9,25)
 local function lantern(x,z)
     part("LanternPost",Vector3.new(.5,6,.5),CFrame.new(x,3,z),Color3.fromRGB(66,54,54),Enum.Material.Wood)
@@ -52,16 +52,16 @@ local originalCF=stall:GetPivot()
 local originals=stall:GetBoundingBox()
 local _,stallSize=stall:GetBoundingBox()
 local shopSpecs={
-    {name="Habilidades",position=Vector3.new(22,0,-14),color=Color3.fromRGB(111,180,255),npc="LobbyStallVendor"},
-    {name="Pocoes",position=Vector3.new(-22,0,-14),color=Color3.fromRGB(155,239,175),npc="AuraPotionVendor"},
-    {name="Melhorias",position=Vector3.new(0,0,-35),color=Color3.fromRGB(237,191,111),npc="AuraUpgradeVendor"}
+    {name="Habilidades",position=Vector3.new(-32,0,-34),color=Color3.fromRGB(111,180,255),npc="LobbyStallVendor"},
+    {name="Pocoes",position=Vector3.new(0,0,-34),color=Color3.fromRGB(155,239,175),npc="AuraPotionVendor"},
+    {name="Melhorias",position=Vector3.new(32,0,-34),color=Color3.fromRGB(237,191,111),npc="AuraUpgradeVendor"}
 }
 local originalCenter=select(1,stall:GetBoundingBox()).Position
 local function makeSign(spec,center,size)
     local sign=part("Sign_"..spec.name,Vector3.new(math.min(12,size.X*.9),2.1,.35),
-        CFrame.new(center.X,center.Y+size.Y*.5+.6,center.Z-size.Z*.5-.5),
+        CFrame.new(center.X,center.Y+size.Y*.5+.6,center.Z+size.Z*.5+.5),
         Color3.fromRGB(36,40,51),Enum.Material.Wood,false)
-    local gui=Instance.new("SurfaceGui");gui.Face=Enum.NormalId.Front;gui.PixelsPerStud=55;gui.Parent=sign
+    local gui=Instance.new("SurfaceGui");gui.Face=Enum.NormalId.Back;gui.PixelsPerStud=55;gui.Parent=sign
     local t=Instance.new("TextLabel");t.Size=UDim2.fromScale(1,1);t.BackgroundTransparency=1
     t.Text=spec.name=="Pocoes" and "POÇÕES" or string.upper(spec.name)
     t.Font=Enum.Font.GothamBold;t.TextScaled=true;t.TextColor3=spec.color;t.Parent=gui
@@ -80,7 +80,7 @@ local function createVendor(spec,center,size)
     local hum=model:FindFirstChildOfClass("Humanoid")
     if hum then hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None;hum.AutoRotate=false end
     model.Parent=Workspace
-    model:PivotTo(CFrame.lookAt(Vector3.new(center.X,center.Y-size.Y/2+3,center.Z),Vector3.new(center.X,center.Y-size.Y/2+3,center.Z-10)))
+    model:PivotTo(CFrame.lookAt(Vector3.new(center.X,center.Y-size.Y/2+3,center.Z),Vector3.new(center.X,center.Y-size.Y/2+3,center.Z+10)))
     local cf,b=model:GetBoundingBox()
     model:PivotTo(model:GetPivot()+Vector3.new(0,(center.Y-size.Y/2)-(cf.Position.Y-b.Y/2)+.05,0))
     local head=model:FindFirstChild("Head")
@@ -95,7 +95,7 @@ local function createVendor(spec,center,size)
         t.TextStrokeTransparency=.25;t.Parent=tag
     end
 end
--- The original stall stays at its saved coordinates, keeping the creator editor intact.
+-- The original stall keeps its edited geometry, keeping the creator editor intact.
 local originalBounds,originalSize=stall:GetBoundingBox()
 makeSign(shopSpecs[1],originalBounds.Position,originalSize)
 for i=2,3 do
@@ -106,7 +106,7 @@ for i=2,3 do
         if obj:IsA("LuaSourceContainer") then obj:Destroy() end
     end
     clone.Parent=root
-    local delta=Vector3.new(spec.position.X-22,0,spec.position.Z+14)
+    local delta=Vector3.new(spec.position.X+32,0,spec.position.Z+34)
     clone:PivotTo(originalCF+delta)
     local center,size=clone:GetBoundingBox()
     -- Solid perimeter at the stall edges, not around the NPC.
