@@ -34,11 +34,11 @@ for _,island in ipairs(islands) do
     marker:SetAttribute("Radius",island.r)
     marker.Parent=islandFolder
 end
--- Personal altars use their original plot grid; preserve solid land underneath.
--- Small individual plot platforms prevent altar parts from falling into the sea.
+-- The first seven altar plots now sit on the seven main islands.
+-- Overflow players use separate solid plots beyond the island ring.
 for col=0,4 do
     for row=0,2 do
-        local x,z=-180+col*82,90+row*75
+        local x,z=-180+col*82,245+row*75
         Terrain:FillCylinder(CFrame.new(x,-7.7,z),12,36,Enum.Material.Rock)
         Terrain:FillCylinder(CFrame.new(x,-.7,z),1.4,34,Enum.Material.Grass)
     end
