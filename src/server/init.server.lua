@@ -471,7 +471,7 @@ for i,entry in ipairs(exhibits) do
   local _,size=model:GetBoundingBox()
   model:ScaleTo(model:GetScale()*(i==1 and 6 or i==4 and 16 or 18)/math.max(size.X,size.Y,size.Z))
   local box,bounds=model:GetBoundingBox()
-  local target=Vector3.new(x,bounds.Y/2+.02,-38)
+  local target=Vector3.new(x,bounds.Y/2+.02,-145)
   model:PivotTo(model:GetPivot()+target-box.Position)
   -- Keep only the nine structural pieces of Altar 1; later indices are lettering.
   if entry[1]==76722373571113 then
@@ -498,7 +498,7 @@ for i,entry in ipairs(exhibits) do
   end
   model.Parent=gallery
   registerInspection(model)
-  spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-20))
+  spawnItem(tiers[1],1,model,entry[1],entry[2],Vector3.new(x,0,-127))
   for _,part in ipairs(model:GetDescendants()) do
    if part:IsA("BasePart") then part.CanCollide=true; part.CanQuery=true end
   end
