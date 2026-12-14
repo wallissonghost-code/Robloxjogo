@@ -26,7 +26,7 @@ local islandFolder=Instance.new("Folder")
 islandFolder.Name="AuraIslands"
 islandFolder.Parent=Workspace
 for _,island in ipairs(islands) do
-    Terrain:FillCylinder(CFrame.new(island.x,-5,island.z),14,island.r,Enum.Material.Rock)
+    Terrain:FillCylinder(CFrame.new(island.x,-8,island.z),13,island.r,Enum.Material.Rock)
     Terrain:FillCylinder(CFrame.new(island.x,-.7,island.z),1.4,island.r-2,Enum.Material.Grass)
     local marker=Instance.new("Vector3Value")
     marker.Name=island.name
@@ -39,7 +39,7 @@ end
 for col=0,4 do
     for row=0,2 do
         local x,z=-180+col*82,90+row*75
-        Terrain:FillCylinder(CFrame.new(x,-4,z),12,36,Enum.Material.Rock)
+        Terrain:FillCylinder(CFrame.new(x,-7.7,z),12,36,Enum.Material.Rock)
         Terrain:FillCylinder(CFrame.new(x,-.7,z),1.4,34,Enum.Material.Grass)
     end
 end
