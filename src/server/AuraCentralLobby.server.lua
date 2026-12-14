@@ -30,21 +30,7 @@ path("PathToAbilities",-32,-17,7,28)
 path("PathToPotions",0,-17,7,28)
 path("PathToUpgrades",32,-17,7,28)
 path("IslandExit",0,22,9,25)
-local function lantern(x,z)
-    part("LanternPost",Vector3.new(.5,6,.5),CFrame.new(x,3,z),Color3.fromRGB(66,54,54),Enum.Material.Wood)
-    local crystal=part("AuraLantern",Vector3.new(1.8,2.2,1.8),CFrame.new(x,6.6,z),glow,Enum.Material.Neon,Enum.PartType.Ball,false)
-    local l=Instance.new("PointLight");l.Color=glow;l.Range=13;l.Brightness=.8;l.Parent=crystal
-end
-for _,v in ipairs({{-14,9},{14,9},{-16,-20},{16,-20},{-32,-3},{32,-3}}) do lantern(v[1],v[2]) end
-local function tree(x,z)
-    part("SakuraTrunk",Vector3.new(1.7,8,1.7),CFrame.new(x,4,z),Color3.fromRGB(88,61,70),Enum.Material.Wood)
-    for i=1,3 do
-        local canopy=part("SakuraCanopy",Vector3.new(7+i,5+i,7+i),CFrame.new(x+(i-2)*1.6,9+(i%2),z+(i-2)*.8),Color3.fromRGB(197,119+i*13,172+i*8),Enum.Material.SmoothPlastic,Enum.PartType.Ball,false)
-        canopy.Transparency=.12
-    end
-end
-for _,v in ipairs({{-35,21},{35,21},{-35,-37},{35,-37}}) do tree(v[1],v[2]) end
-
+-- No decorative Sakura trees or glowing poles: keep the lobby clear.\n
 local stall=Workspace:WaitForChild("LobbyAssetPreview_100153971169388",75)
 if not stall then warn("[AuraLobby] Original wooden stall unavailable; plaza built without shop clones.");return end
 -- Existing stall is the abilities vendor, located near (+22,-14).
