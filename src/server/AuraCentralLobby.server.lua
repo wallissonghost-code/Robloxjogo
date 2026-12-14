@@ -21,8 +21,8 @@ local grass=Color3.fromRGB(45,82,69)
 local glow=Color3.fromRGB(113,183,245)
 -- Spawn is at (0,0.5,0); keep a level, walkable plaza.
 part("PlazaFoundation",Vector3.new(84,.35,78),CFrame.new(0,.02,-13),grass,Enum.Material.Grass)
-part("CentralStoneCircle",Vector3.new(27,.22,27),CFrame.new(0,.25,0)*CFrame.Angles(0,0,math.rad(90)),stone,Enum.Material.Slate,Enum.PartType.Cylinder)
-part("InnerSpawnCircle",Vector3.new(18,.24,18),CFrame.new(0,.39,0)*CFrame.Angles(0,0,math.rad(90)),lightStone,Enum.Material.Marble,Enum.PartType.Cylinder)
+part("CentralStoneCircle",Vector3.new(.22,27,27),CFrame.new(0,.25,0)*CFrame.Angles(0,0,math.rad(90)),stone,Enum.Material.Slate,Enum.PartType.Cylinder)
+part("InnerSpawnCircle",Vector3.new(.24,18,18),CFrame.new(0,.39,0)*CFrame.Angles(0,0,math.rad(90)),lightStone,Enum.Material.Marble,Enum.PartType.Cylinder)
 local function path(name,x,z,w,d)
     part(name,Vector3.new(w,.16,d),CFrame.new(x,.21,z),lightStone,Enum.Material.Cobblestone)
 end
