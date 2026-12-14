@@ -178,15 +178,28 @@ local records, held = {}, {}
 local reserved, lastSpawn = nil, -math.huge
 local function now() return workspace:GetServerTimeNow() end
 for _,t in ipairs(tiers) do t.due=now()+rng:NextNumber(t.lo,t.hi) end
+local islandCenters={
+ Vector3.new(0,0,0),Vector3.new(0,0,165),Vector3.new(160,0,130),
+ Vector3.new(155,0,-130),Vector3.new(0,0,-150),
+ Vector3.new(-155,0,-130),Vector3.new(-160,0,130)
+}
 local function ground(position)
- local x,z=math.clamp(position.X,-245,245),math.clamp(position.Z,-245,245)
- local params=RaycastParams.new()
- params.FilterType=Enum.RaycastFilterType.Include
- local base=workspace:FindFirstChild("Baseplate")
- params.FilterDescendantsInstances=base and {base} or {}
- local hit=workspace:Raycast(Vector3.new(x,100,z),Vector3.new(0,-200,0),params)
- return Vector3.new(x,(hit and hit.Position.Y or 0)+0.02,z)
+ -- Avoid the deep ocean and preserve drops after death/disconnection.
+ local closest,dist=nil,math.huge
+ for _,center in ipairs(islandCenters) do
+  local d=(Vector3.new(position.X,0,position.Z)-center).Magnitude
+  if d<dist then closest=center;dist=d end
+ end
+ local x,z=position.X,position.Z
+ if dist>37 then
+  local direction=Vector3.new(x-closest.X,0,z-closest.Z)
+  if direction.Magnitude<.01 then direction=Vector3.new(1,0,0) end
+  local safe=closest+direction.Unit*math.min(30,dist)
+  x,z=safe.X,safe.Z
+ end
+ return Vector3.new(x,1.2,z)
 end
+
 local function clearOwner(rec)
  local p=rec.owner
  if rec.death then rec.death:Disconnect(); rec.death=nil end
@@ -254,7 +267,7 @@ local function spawnItem(tier,index,template,assetId,displayName,testPos)
  label.TextSize=16; label.Parent=tag
  local rec={tool=tool,root=root,prompt=prompt,tag=tag,tier=tier}
  records[rec]=true
- local pos=Vector3.new(rng:NextNumber(-235,235),0,rng:NextNumber(-235,235))
+ local island=islandCenters[rng:NextInteger(1,#islandCenters)]\n  local pos=island+Vector3.new(rng:NextNumber(-23,23),0,rng:NextNumber(-23,23))
  if pos.Magnitude<20 then pos=pos+Vector3.new(30,0,0) end
  place(rec,testPos or pos,not testPos)
  if testPos then rec.expires=math.huge end
