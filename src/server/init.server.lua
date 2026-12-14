@@ -537,9 +537,22 @@ local componentGroups={
  [2]={{1},{2},{4},{5},{6},{7},{8},{9}},
 }
 local function getPlotPosition(index)
- local col=(index-1)%5
- local row=math.floor((index-1)/5)
- return Vector3.new(-180+col*82,0,90+row*75)
+ -- Keep the first player's meditation altars on the lobby island, in sight of spawn.
+ -- Additional players receive dedicated plots on the other islands.
+ local locations={
+  Vector3.new(-24,0,34),
+  Vector3.new(-14,0,165),
+  Vector3.new(146,0,130),
+  Vector3.new(141,0,-130),
+  Vector3.new(-14,0,-150),
+  Vector3.new(-169,0,-130),
+  Vector3.new(-174,0,130),
+ }
+ if index<=#locations then return locations[index] end
+ local extra=index-#locations-1
+ local col=extra%5
+ local row=math.floor(extra/5)
+ return Vector3.new(-180+col*82,0,245+row*75)
 end
 local function sendAltarState(p,altarId)
  local data=ownedAltars[p] and ownedAltars[p][altarId]
