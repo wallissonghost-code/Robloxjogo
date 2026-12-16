@@ -34,19 +34,24 @@
       "$properties": {
         "StreamingEnabled": false
       },
-      "Baseplate": {
+      "Ground": {
         "$className": "Part",
         "$properties": {
           "Anchored": true,
           "Size": [
-            512,
-            1,
-            512
+            2048,
+            4,
+            2048
           ],
           "Position": [
             0,
-            -0.5,
+            -2,
             0
+          ],
+          "Color": [
+            0.416,
+            0.659,
+            0.31
           ]
         }
       },
@@ -62,7 +67,7 @@
           "Position": [
             0,
             0.5,
-            0
+            -44
           ],
           "Neutral": true
         }

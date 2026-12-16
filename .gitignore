@@ -1,3 +1,5 @@
 build/
 dist/
 web/node_modules/
+__pycache__/
+*.pyc
