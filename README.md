@@ -1,3 +1,3 @@
-# Roblox Game
+# RobloxGame
 
-Projeto limpo para um novo jogo. Alterações em src/ ou default.project.json na main acionam a publicação automática via GitHub Actions e Rojo. Backup: backup/mundial-war.
+Clean Rojo starter project with automatic Roblox publishing.
