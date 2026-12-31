@@ -1,4 +1,5 @@
 -- Constrói o cenário: terreno, lago, píer, árvores e a lojinha com o NPC.
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rods = require(Shared.Rods)
 local RodModel = require(Shared.RodModel)
+local FishingAreas = require(Shared.FishingAreas)
 
 local World = {}
 
@@ -41,6 +43,27 @@ local function buildTerrain()
 	if baseplate then
 		baseplate:Destroy()
 	end
+end
+
+-- Marca a água do lago como área de pesca. Para criar outro ponto de pesca, basta
+-- pôr outro cilindro com a mesma etiqueta sobre a água.
+local function buildFishingArea(map: Instance)
+	local c, height = Config.LAKE_CENTER, 14
+	local area = part(
+		map,
+		Vector3.new(height, Config.LAKE_RADIUS * 2, Config.LAKE_RADIUS * 2),
+		CFrame.new(c.X, Config.WATER_Y - height / 2, c.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.new(),
+		nil,
+		Enum.PartType.Cylinder
+	)
+	area.Name = "AreaDePesca"
+	area.Transparency = 1
+	area.CanCollide = false
+	area.CanTouch = false
+	area.CanQuery = false
+	area.CastShadow = false
+	CollectionService:AddTag(area, FishingAreas.TAG)
 end
 
 local function buildBorders(map: Instance)
@@ -117,9 +140,9 @@ local function buildNpc(parent: Instance, at: CFrame)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = "🎣 Seu Tião"
+	label.Text = "Seu Tião"
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.3
 	label.Parent = tag
@@ -154,7 +177,7 @@ local function buildShop(map: Instance): ProximityPrompt
 	text.BackgroundTransparency = 1
 	text.Text = "LOJINHA DO TIÃO"
 	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
+	text.Font = Enum.Font.GothamBold
 	text.TextColor3 = Color3.fromRGB(255, 225, 120)
 	text.Parent = gui
 
@@ -188,6 +211,7 @@ function World.build(): ProximityPrompt
 	local map = Instance.new("Folder")
 	map.Name = "Mapa"
 	map.Parent = workspace
+	buildFishingArea(map)
 	buildBorders(map)
 	buildDock(map)
 	buildTrees(map)

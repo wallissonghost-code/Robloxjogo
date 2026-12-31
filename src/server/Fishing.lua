@@ -3,9 +3,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
-local Rods = require(Shared.Rods)
-local RodModel = require(Shared.RodModel)
 local Catches = require(Shared.Catches)
+local FishingAreas = require(Shared.FishingAreas)
+local Hands = require(script.Parent.Hands)
 
 local Fishing = {}
 
@@ -14,10 +14,6 @@ type Session = { bobber: BasePart, origin: Vector3, biteAt: number? }
 local sessions: { [Player]: Session } = {}
 local nextCast: { [Player]: number } = {}
 local rng = Random.new()
-
-local function flat(v: Vector3): Vector3
-	return Vector3.new(v.X, 0, v.Z)
-end
 
 local function aliveRoot(player: Player): BasePart?
 	local character = player.Character
@@ -29,44 +25,14 @@ local function aliveRoot(player: Player): BasePart?
 	return nil
 end
 
--- Coloca a vara equipada na mão do personagem.
-function Fishing.giveRod(player: Player, rodId: string)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not character or not humanoid then
-		return
-	end
-	for _, place in { character, player:FindFirstChildOfClass("Backpack") } :: { Instance } do
-		for _, child in place:GetChildren() do
-			if child:IsA("Tool") and child:GetAttribute("RodId") then
-				child:Destroy()
-			end
-		end
-	end
-	local rod = Rods.byId[rodId]
-	local tool = Instance.new("Tool")
-	tool.Name = rod.name
-	tool.CanBeDropped = false
-	tool.ManualActivationOnly = true
-	tool.Grip = CFrame.Angles(math.rad(-40), 0, 0) -- inclina a ponta para cima
-	tool:SetAttribute("RodId", rodId)
-	RodModel.build(rod, tool)
-	tool.Parent = character
-end
-
-local function bobberSpot(root: BasePart): Vector3
-	local center, limit = Config.LAKE_CENTER, Config.LAKE_RADIUS - 6
-	local look = flat(root.CFrame.LookVector)
-	look = if look.Magnitude > 0.05 then look.Unit else Vector3.new(0, 0, -1)
-	local offset = flat(root.Position) + look * 20 - center
-	if offset.Magnitude > limit then
-		offset = offset.Unit * limit
-	end
-	local spot = center + offset
-	if math.abs(spot.X) < 5.5 and spot.Z > -64 then -- não cai em cima do píer
-		spot = Vector3.new(if spot.X < 0 then -7 else 7, 0, spot.Z)
-	end
-	return Vector3.new(spot.X, Config.WATER_Y + 0.2, spot.Z)
+-- Confirma no terreno que o ponto é água de verdade.
+local function isWater(spot: Vector3): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.IgnoreWater = false
+	local hit = workspace:Raycast(spot + Vector3.new(0, 6, 0), Vector3.new(0, -12, 0), params)
+	return hit ~= nil and hit.Material == Enum.Material.Water
 end
 
 local function createBobber(player: Player, position: Vector3): BasePart
@@ -121,31 +87,34 @@ function Fishing.forget(player: Player)
 	nextCast[player] = nil
 end
 
+function Fishing.isActive(player: Player): boolean
+	return sessions[player] ~= nil
+end
+
 -- notify(evento, dados) manda uma mensagem para o cliente desse jogador.
-function Fishing.cast(player: Player, rodId: string, notify: (string, any?) -> ())
+function Fishing.cast(player: Player, rodKey: string, notify: (string, any?) -> ())
 	if sessions[player] or os.clock() < (nextCast[player] or 0) then
 		return
 	end
 	local root = aliveRoot(player)
-	if not root then
+	local area = root and FishingAreas.forCharacter(player.Character)
+	if not root or not area then
+		notify("Toast", "Chegue na beira da água para pescar.")
 		return
 	end
-	if flat(root.Position - Config.LAKE_CENTER).Magnitude > Config.LAKE_RADIUS + Config.SHORE_RANGE then
-		notify("Toast", "Chegue mais perto do lago para pescar!")
+	local spot = FishingAreas.castSpot(area, root)
+	if math.abs(spot.X) < 5.5 and spot.Z > -64 and spot.Z < -20 then -- não cai em cima do píer
+		spot = Vector3.new(if spot.X < 0 then -7 else 7, spot.Y, spot.Z)
+	end
+	if not isWater(spot) then
+		notify("Toast", "Não dá para pescar neste ponto.")
 		return
 	end
-	if root.Position.Y < 0 then
-		notify("Toast", "Saia da água para pescar!")
-		return
+	if not Hands.isHolding(player, rodKey) then
+		Hands.set(player, rodKey)
 	end
 
-	local character = player.Character :: Model
-	local tool = character:FindFirstChildOfClass("Tool")
-	if not tool or tool:GetAttribute("RodId") ~= rodId then
-		Fishing.giveRod(player, rodId)
-	end
-
-	local session: Session = { bobber = createBobber(player, bobberSpot(root)), origin = root.Position }
+	local session: Session = { bobber = createBobber(player, spot), origin = root.Position }
 	sessions[player] = session
 	notify("Cast")
 

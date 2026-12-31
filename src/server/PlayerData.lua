@@ -3,7 +3,9 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Rods = require(ReplicatedStorage:WaitForChild("Shared").Rods)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Rods = require(Shared.Rods)
+local Inventory = require(Shared.Inventory)
 
 local PlayerData = {}
 
@@ -14,6 +16,9 @@ export type Profile = {
 	bagCount: number,
 	bagValue: number,
 	found: { [string]: boolean },
+	bag: { [string]: number }, -- quantidade de cada pescado
+	slots: { [string]: string }, -- hotbar: { ["1"] = chave do item }
+	held: string?, -- item na mão
 }
 
 local profiles: { [Player]: Profile } = {}
@@ -55,6 +60,9 @@ local function fromSaved(saved: any): Profile
 		bagCount = number(saved.bagCount),
 		bagValue = number(saved.bagValue),
 		found = {},
+		bag = {},
+		slots = {},
+		held = nil,
 	}
 	for id in if type(saved.owned) == "table" then saved.owned else {} do
 		if Rods.byId[id] then
@@ -67,6 +75,7 @@ local function fromSaved(saved: any): Profile
 	if profile.owned[saved.equipped] then
 		profile.equipped = saved.equipped
 	end
+	Inventory.restore(profile, saved)
 	return profile
 end
 
