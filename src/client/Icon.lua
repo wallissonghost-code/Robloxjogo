@@ -23,7 +23,7 @@ function Icon.new(name: string, props: { [string]: any }, parent: Instance, main
 	local data = (IconData :: any)[name]
 	local colors = { a = main or rgb(data.a), b = detail or rgb(data.b) }
 	local frame = Ui.frame(props, parent)
-	local self = setmetatable({ frame = frame, strokes = {}, dots = {} }, Icon)
+	local self = setmetatable({ frame = frame, strokes = {}, dots = {}, transparency = 0 }, Icon)
 
 	for _, stroke in data.paths do
 		local points = {}
@@ -32,7 +32,7 @@ function Icon.new(name: string, props: { [string]: any }, parent: Instance, main
 		end
 		local path = Ui.new("Path2D", { Color3 = colors[stroke[2]], Closed = stroke[3] }, frame)
 		path:SetControlPoints(points)
-		table.insert(self.strokes, { path = path, width = stroke[4] })
+		table.insert(self.strokes, { path = path, width = stroke[4], color = colors[stroke[2]] })
 	end
 	for _, dot in data.dots do
 		local object = Ui.frame({
@@ -46,15 +46,25 @@ function Icon.new(name: string, props: { [string]: any }, parent: Instance, main
 		table.insert(self.dots, object)
 	end
 
-	local function resize()
-		local scale = frame.AbsoluteSize.X / GRID
-		for _, stroke in self.strokes do
-			stroke.path.Thickness = math.max(1, STROKE * stroke.width * scale)
-		end
-	end
-	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-	resize()
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		self:resize()
+	end)
+	self:resize()
 	return self
+end
+
+-- Espessura de cada traço para o tamanho atual e a opacidade atual.
+function Icon:thickness(stroke: any): number
+	if self.transparency >= 1 then
+		return 0
+	end
+	return math.max(1, STROKE * stroke.width * self.frame.AbsoluteSize.X / GRID)
+end
+
+function Icon:resize()
+	for _, stroke in self.strokes do
+		stroke.path.Thickness = self:thickness(stroke)
+	end
 end
 
 -- Ícone de um item do inventário ("rod:..." ou "catch:...").
@@ -76,9 +86,15 @@ function Icon.item(key: string, props: { [string]: any }, parent: Instance)
 	return icon
 end
 
+-- Path2D não tem transparência: o traço some afinando e escurece misturando a
+-- cor com o fundo da interface.
 function Icon:fade(transparency: number, info: TweenInfo?)
+	self.transparency = transparency
 	for _, stroke in self.strokes do
-		Ui.tween(stroke.path, { Transparency = transparency }, info)
+		Ui.tween(stroke.path, {
+			Thickness = self:thickness(stroke),
+			Color3 = stroke.color:Lerp(Ui.color.base, math.min(transparency, 0.6)),
+		}, info)
 	end
 	for _, dot in self.dots do
 		Ui.tween(dot, { BackgroundTransparency = transparency }, info)

@@ -35,7 +35,13 @@ function Ui.new(class: string, props: { [string]: any }, parent: Instance?): any
 end
 
 function Ui.tween(object: Instance, props: { [string]: any }, info: TweenInfo?)
-	TweenService:Create(object, info or Ui.fast, props):Play()
+	-- uma animação com problema nunca pode derrubar a interface
+	local ok, problem = pcall(function()
+		TweenService:Create(object, info or Ui.fast, props):Play()
+	end)
+	if not ok then
+		warn("[Interface]", problem)
+	end
 end
 
 function Ui.round(object: Instance, radius: number)
