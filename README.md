@@ -1,6 +1,6 @@
-# Roblox Game
+# Pesca Proibida (nome provisório)
 
-Projeto base limpo, pronto para um novo jogo no Roblox. Contém apenas uma plataforma, um ponto de nascimento e os pontos de entrada do código.
+Jogo de pesca para Roblox: pesque no lago, venda os peixes e compre as 12 varas do Seu Tião. Quanto mais cara a vara, maior a sorte. Varas e preços ficam em `src/shared/Rods.lua`; peixes e chances, em `src/shared/Catches.lua`.
 
 ## Estrutura
 
